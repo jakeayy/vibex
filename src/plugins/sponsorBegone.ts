@@ -1,4 +1,6 @@
 import { addInterceptor, apiPath, type InterceptedRequest } from "../utils/network";
+import { addPayloadHandler } from "../xweb/relay";
+import { filterTimelines } from "../xweb/timeline";
 import { getPluginSetting, isEnabled } from "./manager";
 import { definePlugin } from "./types";
 
@@ -13,7 +15,13 @@ const setting = (key: string) => !!getPluginSetting(NAME, key);
  */
 const TRACKING = /^\/1\.1\/(?:jot\/|graphql\/(?:viewer_context|user_flow|app_context|error_log|ces\/p2)|flow\/(?:timeline|viewer)|promoted_content\/log)/;
 
+/** Video ads X plays before videos (pre-rolls); answered with an empty list. */
+const PREROLLS = /^\/1\.1\/videoads\/v\d+\/prerolls/;
+
 const stats = { requestsBlocked: 0, adsRemoved: 0, requestsRewritten: 0 };
+
+/** X's new app marks ads in timelines (posts, accounts, trends) with promoted metadata. */
+const isPromoted = (content: any) => content?.promotion != null || content?.promoted_metadata != null;
 
 /** Turns `includePromotedContent` off in GraphQL variables, so X doesn't send ads. */
 function noPromotedVariables(vars: any): boolean {
@@ -33,7 +41,14 @@ function interceptor({ url, method, body }: InterceptedRequest) {
         return { block: true } as const;
     }
 
-    if (!setting("removeAds") || !path.includes("/graphql/")) return;
+    if (!setting("removeAds")) return;
+
+    if (PREROLLS.test(path)) {
+        stats.adsRemoved++;
+        return { block: true, respond: '{"prerolls":[]}' } as const;
+    }
+
+    if (!path.includes("/graphql/")) return;
 
     // GET: variables live in the query string.
     const v = url.searchParams.get("variables");
@@ -107,5 +122,10 @@ export default definePlugin({
         // Starts at document-start (startEarly) so X's very first requests
         // already go through the interceptor.
         onStop(addInterceptor(interceptor));
+        // X's new app: ads come in GraphQL timelines; drop them from every one.
+        onStop(addPayloadHandler((data, _operation, info) => {
+            if (!setting("removeAds")) return;
+            stats.adsRemoved += filterTimelines(data, isPromoted, info).length;
+        }));
     },
 });

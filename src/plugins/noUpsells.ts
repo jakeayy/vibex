@@ -41,7 +41,8 @@ export default definePlugin({
     name: NAME,
     description: "Hides Premium / Verified upsells, promo banners, paywall prompts and \"Boost this post\" nudges. Your subscription's features keep working.",
     authors: ["VibeX"],
-    // No patches of its own: switch overrides are read live, but components
-    // already on screen keep what they rendered until a reload.
+    // No patches of its own: switch overrides are read live. In the legacy
+    // app, components already on screen keep what they rendered until a
+    // reload; X's new app re-renders them (src/xweb/switches.ts).
     settings: {},
 });

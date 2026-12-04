@@ -5,6 +5,8 @@ import { useSettingsVersion } from "./hooks";
 import { BooleanItem, Description } from "./settings/components";
 import { definePlugin, type CustomSettingApi } from "./types";
 import { css } from "../utils/css";
+import { navigate } from "../utils/router";
+import { afterHydration, isXWeb, xContext, xweb } from "../xweb";
 
 const NAME = "CleanSidebar";
 const MORE = "AppTabBar_More_Menu";
@@ -70,14 +72,126 @@ function NavFilter({ items, render }: { items: NavItem[]; render(items: NavItem[
     return <>{render(processNav(items))}</>;
 }
 
+/* ------------------------------ X's new app ------------------------------ */
+
+// X's new app renders the sidebar on its server, so it's changed with CSS
+// (by link target) rather than in React, which must hydrate it unchanged.
+// Its items are keyed `xweb:<path>`, separately from the legacy app's.
+
+/** The left sidebar's list of links (`nav` is labelled "Primary", but translated). */
+const XWEB_NAV = 'nav:has(> a[href="/home"])';
+const XWEB_PROFILE = "xweb:profile";
+
+const viewerPath = () => {
+    const name = xContext()?.viewerScreenName ?? xweb.initialData?.viewerScreenName;
+    return typeof name === "string" ? `/${name}` : undefined;
+};
+
+/** Sidebar links X shows in its new app (key -> label), read from the page. */
+function readXWebNav() {
+    const profile = viewerPath()?.toLowerCase();
+    for (const a of document.querySelectorAll<HTMLAnchorElement>(`${XWEB_NAV} > a[href^="/"]`)) {
+        const href = a.getAttribute("href")!;
+        const label = a.querySelector("[data-label]")?.getAttribute("data-label") ?? a.textContent?.trim() ?? href;
+        knownNavItems.set(href.toLowerCase() === profile ? XWEB_PROFILE : `xweb:${href}`, label);
+    }
+}
+
+const linkSelector = (key: string) => {
+    const path = key === XWEB_PROFILE ? viewerPath() : key.slice("xweb:".length);
+    return path ? `${XWEB_NAV} > a[href="${CSS.escape(path)}"]` : null;
+};
+
+/** More menu entries (they're links) for each setting, in X's new app. */
+const moreSelectors: Record<string, string[]> = {
+    hideLists: ['a[href$="/lists"]'],
+    hideCommunities: ['a[href$="/communities"]'],
+    hideCreatorStudio: ['a[href^="/i/jf/creators"]'],
+    hideBusiness: ['a[href^="/i/verified-orgs"]', 'a[href="/i/verified"]', 'a[href^="/i/premium-business"]'],
+    hideAds: ['a[href^="https://ads.x.com"]', 'a[href^="https://ads.twitter.com"]'],
+    hideSpaces: ['a[href^="/i/spaces/start"]'],
+};
+
+function xwebCss() {
+    const rules: string[] = [];
+    for (const key of setting<string[]>("hiddenNav") ?? []) {
+        const sel = key.startsWith("xweb:") && linkSelector(key);
+        if (sel) rules.push(sel);
+    }
+    const all = setting<boolean>("hideMoreMenu");
+    if (all) rules.push(`${XWEB_NAV} > button[data-slot="xds-menu-trigger"]`);
+    for (const [key, sels] of Object.entries(moreSelectors)) {
+        if (all || setting<boolean>(key)) rules.push(...sels.map(s => `[role="menu"] ${s}[role="menuitem"]`));
+    }
+    if (setting<boolean>("hideGrokDrawer")) {
+        rules.push('[data-slot="xds-dock-window"]:has(> [data-slot="xds-dock-launcher"] svg[data-icon^="icon-logo-grok"])');
+    }
+    return rules.length ? `${rules.join(",\n")} { display: none !important; }` : "";
+}
+
+// X's own settings icons (icon-settings, icon-settings-fill).
+const GEAR = "m13.46 1.75.3.45c.82 1.24 1.19 1.65 1.55 1.81.32.15.82.17 2.24-.15l.54-.13 2.17 2.17-.12.54c-.33 1.43-.3 1.92-.16 2.25.17.36.57.72 1.82 1.55l.45.3v2.92l-.45.3c-1.25.83-1.65 1.2-1.82 1.55-.14.33-.17.82.16 2.25l.12.54-2.17 2.17-.54-.13c-1.42-.32-1.92-.3-2.24-.15-.36.16-.73.57-1.56 1.81l-.3.45h-2.91l-.3-.45c-.83-1.24-1.2-1.65-1.56-1.81-.32-.15-.82-.17-2.24.15l-.54.13-2.17-2.17.12-.54c.33-1.43.3-1.92.16-2.25-.17-.36-.57-.72-1.82-1.55l-.44-.3v-2.92l.44-.3c1.25-.83 1.65-1.2 1.82-1.55.14-.33.17-.82-.16-2.25l-.12-.54L5.9 3.73l.54.13c1.42.32 1.92.3 2.24.15.36-.16.73-.57 1.56-1.81l.3-.45zm-1.86 2c-.63.93-1.25 1.7-2.09 2.08-.87.4-1.84.33-2.98.1l-.61.6c.23 1.14.3 2.11-.1 2.99-.38.84-1.14 1.45-2.07 2.09v.78c.93.64 1.7 1.25 2.08 2.1.4.87.32 1.84.09 2.97l.61.61c1.14-.23 2.1-.3 2.98.1.84.38 1.46 1.15 2.1 2.08h.78c.63-.93 1.25-1.7 2.09-2.08.88-.4 1.84-.33 2.98-.1l.61-.6c-.23-1.14-.3-2.11.1-2.99.38-.84 1.15-1.45 2.08-2.09v-.78c-.93-.64-1.7-1.25-2.09-2.1-.4-.87-.32-1.84-.09-2.97l-.61-.62c-1.14.24-2.1.31-2.98-.09-.84-.38-1.46-1.15-2.1-2.08zM14 12a2 2 0 1 0-4 0 2 2 0 0 0 4 0m2 0a4 4 0 1 1-8 0 4 4 0 0 1 8 0";
+const GEAR_FILL = "M13.75 2.2c.83 1.24 1.2 1.65 1.56 1.81.32.15.82.17 2.24-.15l.54-.13 2.17 2.17-.12.54c-.33 1.43-.3 1.92-.16 2.25.17.36.57.72 1.82 1.55l.45.3v2.92l-.45.3c-1.25.83-1.65 1.2-1.82 1.55-.14.33-.17.82.16 2.25l.12.54-2.17 2.17-.54-.13c-1.42-.32-1.92-.3-2.24-.15-.36.16-.73.57-1.56 1.81l-.3.45h-2.91l-.3-.45c-.83-1.24-1.2-1.65-1.56-1.81-.32-.15-.82-.17-2.24.15l-.54.13-2.17-2.17.12-.54c.33-1.43.3-1.92.16-2.25-.17-.36-.57-.72-1.82-1.55l-.44-.3v-2.92l.44-.3c1.25-.83 1.65-1.2 1.82-1.55.15-.33.17-.82-.16-2.25l-.12-.54L5.9 3.73l.54.13c1.42.32 1.92.3 2.24.15.36-.16.73-.57 1.56-1.81l.3-.45h2.92zM12 8.75a3.25 3.25 0 1 0 0 6.5 3.25 3.25 0 0 0 0-6.5";
+
+/**
+ * "Turn More into Settings" in X's new app: a copy of one of X's own sidebar
+ * links (so it looks and behaves the same), pointing at /settings, next to
+ * the hidden More button. Added only after hydration, outside React's
+ * reach; re-added if X re-renders the sidebar without it.
+ */
+function keepSettingsLink(): () => void {
+    const ID = "vx-settings-link";
+    const ensure = () => {
+        const nav = document.querySelector<HTMLElement>(XWEB_NAV);
+        const more = nav?.querySelector(':scope > button[data-slot="xds-menu-trigger"]');
+        const model = nav?.querySelector<HTMLAnchorElement>(':scope > a[href="/explore"], :scope > a[href="/home"]');
+        if (!nav || !more || !model || nav.querySelector(`#${ID}`)) return;
+        const link = model.cloneNode(true) as HTMLAnchorElement;
+        link.id = ID;
+        link.href = "/settings";
+        link.removeAttribute("aria-current");
+        link.setAttribute("aria-label", "Settings");
+        const label = link.querySelector("[data-label]");
+        if (label) {
+            label.setAttribute("data-label", "Settings");
+            label.textContent = "Settings";
+        }
+        // The link holds an outline icon and a filled one (shown when active).
+        link.querySelectorAll("svg").forEach((svg, i) => {
+            svg.setAttribute("viewBox", "0 0 24 24");
+            svg.removeAttribute("data-icon");
+            svg.innerHTML = `<path d="${i ? GEAR_FILL : GEAR}"></path>`;
+        });
+        link.addEventListener("click", e => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+            e.preventDefault();
+            navigate("/settings");
+        });
+        more.before(link);
+    };
+    let stopped = false;
+    const observer = new MutationObserver(() => ensure());
+    afterHydration(() => {
+        if (stopped) return;
+        ensure();
+        observer.observe(document.body, { childList: true, subtree: true });
+    });
+    return () => {
+        stopped = true;
+        observer.disconnect();
+        document.getElementById(ID)?.remove();
+    };
+}
+
 function NavItemsSetting({ value, set }: CustomSettingApi<string[]>) {
     useSettingsVersion();
     const hidden = new Set(value ?? []);
+    if (isXWeb()) readXWebNav();
     if (!knownNavItems.size) return <Description>Sidebar items appear here once X has shown the sidebar.</Description>;
 
     return <>
         <Description>Sidebar items to hide. The list comes from X itself, so new items show up here automatically.</Description>
-        {[...knownNavItems].map(([key, label]) => (
+        {[...knownNavItems].filter(([key]) => isXWeb() === key.startsWith("xweb:")).map(([key, label]) => (
             <BooleanItem
                 key={key}
                 name={key}
@@ -181,8 +295,12 @@ export default definePlugin({
         };
     },
 
-    start({ settings, addStyle }) {
+    start({ settings, addStyle, onStop }) {
         // The floating Grok drawer isn't part of the nav array, so it stays CSS.
         if (settings.hideGrokDrawer) addStyle(css`[data-testid="GrokDrawer"] { display: none !important; }`);
+        if (!isXWeb()) return;
+        const rules = xwebCss();
+        if (rules) addStyle(rules);
+        if (settings.hideMoreMenu) onStop(keepSettingsLink());
     },
 });

@@ -1,5 +1,9 @@
 import { addSwitchResolver, withValue } from "../core/featureSwitches";
+import { css } from "../utils/css";
 import { addInterceptor, addResponseObserver, apiPath } from "../utils/network";
+import { addElementHook, createXElement, currentLocation, isXWeb } from "../xweb";
+import { addPayloadHandler } from "../xweb/relay";
+import { filterTimelines, readPost, type Post } from "../xweb/timeline";
 import { getPluginSetting, isEnabled } from "./manager";
 import { definePlugin } from "./types";
 
@@ -51,21 +55,86 @@ function scan(node: unknown, depth = 0) {
     for (const k in o) scan(o[k], depth + 1);
 }
 
+/** Same classification for a post read from x-web's schema (see readPost). */
+function classifyPost(post: Post, depth = 0): number {
+    let flags = isGrok(post.author?.screenName) ? BY_GROK : 0;
+    if (isGrok(post.replyTo) || post.mentions.some(isGrok)) flags |= MENTIONS_GROK;
+    const retweet = post.retweet && depth < 3 ? classifyPost(post.retweet, depth + 1) : 0;
+    const quote = post.quote && depth < 3 ? classifyPost(post.quote, depth + 1) : 0;
+    if ((retweet | quote) & BY_GROK) flags |= BY_GROK;
+    if (retweet & MENTIONS_GROK) flags |= MENTIONS_GROK;
+    if (flags) grokPosts.set(post.id, flags);
+    return flags;
+}
+
 /** Id of the post opened at /<user>/status/<id>; never hidden, or its page would be empty. */
-const focalId = () => location.pathname.match(/\/status\/(\d+)/)?.[1];
+const focalId = () => currentLocation().pathname.match(/\/status\/(\d+)/)?.[1];
+
+const hides = (flags: number) =>
+    !!((flags & BY_GROK && setting("hideGrokPosts")) || (flags & MENTIONS_GROK && setting("hideGrokMentions")));
 
 function shouldHide(entry: any) {
     const id = entry.content?.id;
     const flags = id ? grokPosts.get(id) ?? 0 : 0;
     if (!flags || id === focalId()) return false;
-    return !!((flags & BY_GROK && setting("hideGrokPosts")) || (flags & MENTIONS_GROK && setting("hideGrokMentions")));
+    return hides(flags);
 }
 
 /** Pages where you're looking for Grok on purpose: @grok's profile, searches mentioning Grok. */
 function exemptRoute() {
-    const path = location.pathname.toLowerCase();
+    const { pathname, search } = currentLocation();
+    const path = pathname.toLowerCase();
     if (path === `/${GROK_ACCOUNT}` || path.startsWith(`/${GROK_ACCOUNT}/`)) return true;
-    return path.startsWith("/search") && /grok/i.test(new URLSearchParams(location.search).get("q") ?? "");
+    return path.startsWith("/search") && /grok/i.test(new URLSearchParams(search).get("q") ?? "");
+}
+
+/*
+ * X's new app shows Grok in a few places that aren't behind switches: the
+ * floating Grok window (bottom right), the composer's "Generate image"
+ * button and menu item, and Grok buttons and links elsewhere. They all use
+ * the Grok logo icon, which is what these rules look for.
+ */
+const GROK_ICON = 'svg:is([data-icon^="icon-logo-grok"], [data-icon="icon-imagine-sparkle"], [data-icon^="icon-grok-bot"])';
+const XWEB_CSS = css`
+[data-slot="xds-dock-window"]:has(> [data-slot="xds-dock-launcher"] ${GROK_ICON}),
+nav a[href="/i/grok"],
+:is(button, a, [role="menuitem"], [role="tab"]):has(${GROK_ICON}) {
+    display: none !important;
+}
+`;
+
+/**
+ * The composer's media context (x-web): its addMedia/addGif create the
+ * attached items. Wrapped so each new item starts with "Block modifications
+ * by Grok" on, through X's own updateMediaMetadata (as if the user had
+ * switched it on in the media editor); X then sends it with the post.
+ */
+const wrappedMedia = new WeakMap<object, object>();
+
+function blockEditsOnAdd(value: any) {
+    const cached = wrappedMedia.get(value);
+    if (cached) return cached;
+    // New items get their id from crypto.randomUUID while they're added.
+    const withNewIds = (add: () => void) => {
+        const ids: string[] = [];
+        const uuid = crypto.randomUUID;
+        crypto.randomUUID = function (this: Crypto) {
+            const id = uuid.call(this);
+            ids.push(id);
+            return id;
+        } as typeof uuid;
+        try { add(); } finally { crypto.randomUUID = uuid; }
+        if (!setting("blockEditsByDefault")) return;
+        // Ids that aren't media items are no-ops for updateMediaMetadata.
+        for (const id of ids) value.updateMediaMetadata(id, { blockGrokEdit: true });
+    };
+    const out = {
+        ...value,
+        addMedia: (...args: unknown[]) => withNewIds(() => value.addMedia(...args)),
+        addGif: (...args: unknown[]) => withNewIds(() => value.addGif(...args)),
+    };
+    wrappedMedia.set(value, out);
+    return out;
 }
 
 /*
@@ -233,7 +302,27 @@ export default definePlugin({
         scan(json);
     },
 
-    start(this: { ingest(json: unknown): void }, { onStop }) {
+    start(this: { ingest(json: unknown): void; stats: { postsHidden: number } }, { onStop, addStyle }) {
+        const stats = this.stats;
+        if (setting("hideGrok")) addStyle(XWEB_CSS);
+
+        // X's new app: Grok posts come in GraphQL timelines.
+        onStop(addPayloadHandler((data, _operation, info) => {
+            if (!setting("hideGrokPosts") && !setting("hideGrokMentions")) return;
+            if (exemptRoute()) return;
+            const focal = String(info.variables.focalTweetId ?? focalId() ?? "");
+            stats.postsHidden += filterTimelines(data, content => {
+                const post = readPost(content?.tweet_results?.result);
+                return !!post && post.id !== focal && hides(classifyPost(post));
+            }, info).length;
+        }));
+
+        onStop(addElementHook((type, props, key) => {
+            const v = props.value;
+            if (!v || typeof v !== "object" || typeof v.updateMediaMetadata !== "function" || typeof v.addMedia !== "function") return;
+            return createXElement(type, { ...props, value: blockEditsOnAdd(v) }, key);
+        }));
+
         onStop(addInterceptor(({ url }) => {
             if (!setting("blockGrokRequests")) return;
             if (GROK_HOST.test(url.hostname)) return { block: true, respond: "{}" };
@@ -248,6 +337,8 @@ export default definePlugin({
         onStop(addResponseObserver(res => {
             if (res.status !== 200 || !res.url.pathname.includes("/graphql/")) return;
             if (!setting("hideGrokPosts") && !setting("hideGrokMentions")) return;
+            // X's new app: the payload handler above reads its GraphQL data instead.
+            if (isXWeb()) return;
             this.ingest(res.json());
         }));
     },

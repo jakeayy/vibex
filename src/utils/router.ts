@@ -1,5 +1,8 @@
-// X uses a history-based router that re-renders on `popstate`, so pushing a
-// state and firing popstate is enough to navigate in-app without a reload.
+// X's legacy app uses a history-based router that re-renders on `popstate`,
+// so pushing a state and firing popstate is enough to navigate in-app
+// without a reload. The new app (x-web) navigates through its own router.
+import { navigateXWeb } from "../xweb";
+
 type Listener = (path: string) => void;
 
 const listeners = new Set<Listener>();
@@ -33,6 +36,7 @@ export function onRouteChange(fn: Listener) {
 
 export function navigate(path: string) {
     if (location.pathname === path) return;
+    if (navigateXWeb(path)) return;
     history.pushState({}, "", path);
     dispatchEvent(new PopStateEvent("popstate", { state: {} }));
 }

@@ -1,10 +1,14 @@
 import { getPluginSetting } from "./manager";
 import { definePlugin } from "./types";
 import { css } from "../utils/css";
+import { addElementHook, afterHydration, createXElement, isXWeb } from "../xweb";
+import { addTextTransform } from "../xweb/i18n";
 
 const NAME = "OldTwitterBranding";
 const setting = (key: string) => !!getPluginSetting(NAME, key);
 
+// The X logo in the legacy app and in X's new app (icon-logo-x).
+const X_LOGO_XWEB = "m21.62 21.5-7.47-10.9 6.97-8.1H18.7l-5.62 6.54L8.6 2.5H2.48L9.68 13l-7.3 8.5H4.8l5.96-6.93 4.76 6.93zM7.8 4.03l10.93 15.94H16.3L5.38 4.03z";
 const X_LOGO = "M21.742 21.75l-7.563-11.179 7.056-8.321h-2.456l-5.691 6.714-4.54-6.714H2.359l7.29 10.776L2.25 21.75h2.456l6.035-7.118 4.818 7.118h6.191-.008zM7.739 3.818L18.81 20.182h-2.447L5.29 3.818h2.447z";
 const BIRD_LOGO = "M23.643 4.937c-.835.37-1.732.62-2.675.733.962-.576 1.7-1.49 2.048-2.578-.9.534-1.897.922-2.958 1.13-.85-.904-2.06-1.47-3.4-1.47-2.572 0-4.658 2.086-4.658 4.66 0 .364.042.718.12 1.06-3.873-.195-7.304-2.05-9.602-4.868-.4.69-.63 1.49-.63 2.342 0 1.616.823 3.043 2.072 3.878-.764-.025-1.482-.234-2.11-.583v.06c0 2.257 1.605 4.14 3.737 4.568-.392.106-.803.162-1.227.162-.3 0-.593-.028-.877-.082.593 1.850 2.313 3.198 4.352 3.234-1.595 1.250-3.604 1.995-5.786 1.995-.376 0-.747-.022-1.112-.065 2.062 1.323 4.510 2.093 7.140 2.093 8.570 0 13.255-7.098 13.255-13.254 0-.2-.005-.402-.014-.602.910-.658 1.700-1.477 2.323-2.410z";
 
@@ -68,6 +72,88 @@ function renameJsonCatalog(source: string) {
         } catch {
             return m;
         }
+    });
+}
+
+/* ------------------------------ X's new app ------------------------------ */
+
+// X's new app can't be patched at the source (see src/xweb), so there:
+//  - colours are CSS variables, overridden in CSS;
+//  - the logo is swapped as X creates it, and in the server-rendered page;
+//  - wording goes through X's message formatter (src/xweb/i18n.ts);
+//  - the favicon and the " / X" title suffix are set on the document.
+
+const XWEB_BLUE = css`
+    :root, [data-theme] { --x-blue-500: ${TWITTER_BLUE} !important; }
+`;
+
+// Sidebar and composer Post buttons: X's black/white "primary" -> its brand blue.
+const XWEB_BUTTONS = css`
+    #sidebar-compose-post,
+    form [data-slot="xds-button"].bg-btn-primary {
+        --x-btn-primary: var(--x-btn-brand);
+        --x-btn-primary-hover: var(--x-btn-brand-hover);
+        --x-btn-primary-pressed: var(--x-btn-brand-pressed);
+        --x-fg-inverted: var(--x-fg-on-brand);
+    }
+`;
+
+const XWEB_BLUE_LOGO = css`
+    a[href="/home"] > svg[data-icon="icon-logo-x"] { color: ${TWITTER_BLUE} !important; }
+`;
+
+const LOGOS = new Set([X_LOGO, X_LOGO_XWEB]);
+
+/** Swaps the logos already in the document. */
+const swapLogos = () => {
+    for (const d of LOGOS) {
+        document.querySelectorAll<SVGPathElement>(`path[d="${d}"]`).forEach(p => p.setAttribute("d", BIRD_LOGO));
+    }
+};
+
+const swapFavicon = () => {
+    document.querySelectorAll<HTMLLinkElement>('link[rel~="icon"]').forEach(icon => {
+        const href = icon.getAttribute("href");
+        if (href && /\.3\.ico$/.test(href)) icon.setAttribute("href", href.replace(/\.3\.ico$/, ".2.ico"));
+    });
+};
+
+const swapTitle = () => {
+    const t = document.title;
+    if (/ \/ X$/.test(t)) document.title = t.replace(/ \/ X$/, " / Twitter");
+};
+
+function startXWeb({ birdLogo, twitterNames }: Record<string, unknown>, onStop: (fn: () => void) => void) {
+    if (birdLogo) {
+        // Logos X renders from now on...
+        onStop(addElementHook((type, props, key) => {
+            if (type === "path" && LOGOS.has(props.d)) return createXElement("path", { ...props, d: BIRD_LOGO }, key);
+        }));
+        // ...and the server-rendered ones. React doesn't check attributes when
+        // it hydrates, so these can change right away.
+        swapLogos();
+        afterHydration(swapLogos);
+    }
+    if (twitterNames) onStop(addTextTransform(rename));
+
+    if (!birdLogo && !twitterNames) return;
+    // X updates the favicon (unread dot) and title (unread count, page name)
+    // as you go. React renders both into <head> on the server and hydrates
+    // the title's text, so they change only once it's done.
+    const head = () => {
+        if (birdLogo) swapFavicon();
+        if (twitterNames) swapTitle();
+    };
+    const mo = new MutationObserver(head);
+    let stopped = false;
+    afterHydration(() => {
+        if (stopped) return;
+        head();
+        mo.observe(document.head, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["href"] });
+    });
+    onStop(() => {
+        stopped = true;
+        mo.disconnect();
     });
 }
 
@@ -182,6 +268,12 @@ export default definePlugin({
     ],
 
     start({ settings, addStyle, onStop }) {
+        if (isXWeb()) {
+            if (settings.classicBlue) addStyle(XWEB_BLUE + XWEB_BUTTONS);
+            if (settings.blueLogo) addStyle(XWEB_BLUE_LOGO);
+            startXWeb(settings, onStop);
+            return;
+        }
         if (settings.blueLogo) {
             addStyle(css`header h1[role="heading"] a[href="/home"] svg { color: ${TWITTER_BLUE} !important; }`);
         }

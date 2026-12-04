@@ -6,6 +6,8 @@ import { useSettingsVersion } from "./hooks";
 import { Description } from "./settings/components";
 import { definePlugin, type CustomSettingApi } from "./types";
 import { css } from "../utils/css";
+import { isXWeb } from "../xweb";
+import { defaultSwitches, serverSwitches } from "../xweb/switches";
 
 const NAME = "Experiments";
 const PAGE_SIZE = 50;
@@ -28,6 +30,15 @@ interface Switch {
 
 /** Every switch X knows about, with the server default and your account's value. */
 function readSwitches(): Switch[] {
+    if (isXWeb()) {
+        // X's new app: its built-in defaults, and the values the server sent for this account.
+        const names = new Set([...Object.keys(defaultSwitches), ...Object.keys(serverSwitches)]);
+        return [...names].sort().map(name => ({
+            name,
+            server: defaultSwitches[name],
+            yours: name in serverSwitches ? serverSwitches[name] : defaultSwitches[name],
+        }));
+    }
     const fs = getStore()?.getState().featureSwitch;
     if (!fs) return [];
     const defaults = fs.defaultConfig ?? {}, user = fs.user?.config ?? {};
@@ -100,7 +111,7 @@ function SwitchList({ value, set }: CustomSettingApi<Overrides>) {
 
     return <>
         <Description>
-            {`${all.length} switches. These are X's own internal flags with no official descriptions; overriding them can break things. Changes apply after a reload.`}
+            {`${all.length} switches. These are X's own internal flags with no official descriptions; overriding them can break things. ${isXWeb() ? "Changes apply right away; some only take effect after a reload." : "Changes apply after a reload."}`}
         </Description>
         <div className="vx-field">
             <input className="vx-input" type="search" placeholder="Search switches" value={query}

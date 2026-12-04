@@ -9,6 +9,20 @@ export const styles = css`
     line-height: 20px;
 }
 .vx-root * { box-sizing: border-box; }
+/* X's new app: theme from its own colour variables, in its own font. */
+.vx-root.vx-xweb {
+    font-family: inherit;
+    --vx-bg: var(--x-bg-primary);
+    --vx-text: var(--x-fg-primary);
+    --vx-muted: var(--x-fg-secondary);
+    --vx-border: var(--x-border-normal);
+    --vx-border-strong: var(--x-fg-alpha-30);
+    --vx-hover: var(--x-hover-subtle);
+    --vx-hover-strong: var(--x-fg-alpha-10);
+    --vx-accent: var(--x-fg-brand);
+}
+.vx-xweb .vx-icon { width: 20px; height: 20px; color: inherit; }
+.vx-xweb .vx-subhead { font-size: 17px; font-weight: 700; padding-top: 20px; }
 .vx-icon { width: 24px; height: 24px; fill: currentColor; color: var(--vx-muted); display: block; }
 .vx-logo { display: block; width: 64px; margin: 24px auto 8px; }
 .vx-logo svg { display: block; width: 100%; height: auto; }
