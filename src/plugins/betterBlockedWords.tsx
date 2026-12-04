@@ -7,6 +7,10 @@ import { getPluginSetting, isEnabled } from "./manager";
 import { Button, Description, InfoRow, Text } from "./settings/components";
 import { definePlugin, type CustomSettingApi } from "./types";
 import { css } from "../utils/css";
+import { currentLocation, isXWeb, xContext } from "../xweb";
+import { formPost, xRequest } from "../xweb/api";
+import { addPayloadHandler, readRecord, updateStore } from "../xweb/relay";
+import { filterTimelines, readPost as readXWebPost, type Post as XWebPost } from "../xweb/timeline";
 
 const NAME = "BetterBlockedWords";
 const logger = new Logger(NAME);
@@ -57,11 +61,26 @@ function apiClient(): { get(path: string, params: object, opts: object): Promise
 /** Same read-only request X's "Muted words" page makes. */
 async function refreshNativeWords(force = false) {
     if (refreshing || (!force && Date.now() - lastRefresh < REFRESH_EVERY)) return;
+    if (isXWeb()) return refreshNativeWordsXWeb();
     const client = apiClient();
     if (!client) return;
     refreshing = true;
     try {
         setNativeWords((await client.get("mutes/keywords/list", {}, {}))?.muted_keywords);
+    } catch (e) {
+        logger.warn("Couldn't load your muted words", e);
+        lastRefresh = Date.now();
+    } finally {
+        refreshing = false;
+    }
+}
+
+/** X's new app: the same request, through X's own API client (src/xweb/api.ts). */
+async function refreshNativeWordsXWeb() {
+    refreshing = true;
+    try {
+        const res = await xRequest("/1.1/mutes/keywords/list.json");
+        setNativeWords((await res.json())?.muted_keywords);
     } catch (e) {
         logger.warn("Couldn't load your muted words", e);
         lastRefresh = Date.now();
@@ -136,7 +155,8 @@ function matchers(): Matcher[] {
 interface Post {
     id: string;
     text: string;
-    author?: { id: string; screenName: string; following: boolean; blocking: boolean };
+    /** `relationshipKnown: false`: the data didn't say whether you follow them (never blocked). */
+    author?: { id: string; screenName: string; following: boolean; blocking: boolean; relationshipKnown?: boolean };
     /** The retweeted and quoted posts, checked too. */
     inner: Post[];
 }
@@ -232,10 +252,10 @@ function postFromEntities(id: string, state: any, depth = 0): Post | undefined {
 
 const findPost = (id: string) => posts.get(id) ?? postFromEntities(id, xState());
 
-const viewerId = () => xState()?.session?.user_id as string | undefined;
+const viewerId = () => (isXWeb() ? xContext()?.viewerId : xState()?.session?.user_id) as string | undefined;
 
 /** Id of the post opened at /<user>/status/<id>; never hidden, or its page would be empty. */
-const focalId = () => location.pathname.match(/\/status\/(\d+)/)?.[1];
+const focalId = () => currentLocation().pathname.match(/\/status\/(\d+)/)?.[1];
 
 interface Hit {
     matcher: Matcher;
@@ -271,7 +291,7 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 
 function enqueueBlock(post: Post, phrase: string) {
     const a = post.author;
-    if (!a || a.following || a.blocking || a.id === viewerId() || queued.has(a.id)) return;
+    if (!a || a.following || a.blocking || a.relationshipKnown === false || a.id === viewerId() || queued.has(a.id)) return;
     if (blocksThisLoad + queue.length >= MAX_BLOCKS_PER_LOAD) {
         if (!capWarned) logger.warn(`Reached ${MAX_BLOCKS_PER_LOAD} blocks for this page load; only hiding from now on`);
         capWarned = true;
@@ -286,10 +306,51 @@ function enqueueBlock(post: Post, phrase: string) {
 /** X's Users entity module: its `block` action calls the API and updates X's own state. */
 let users: any;
 
+/** A user's record in X's new app's Relay store (record IDs are base64 of "User:<id>"). */
+const userRecordId = (id: string) => btoa(`User:${id}`);
+
+/**
+ * Blocks in X's new app: the request X's own Block button sends, through
+ * X's API client, then the same store update X makes, so its UI shows the
+ * account as blocked. False if the account turned out to be followed or
+ * already blocked.
+ */
+async function blockXWeb(id: string) {
+    const user = readRecord(userRecordId(id), 2);
+    const rel = user?.relationship_perspectives;
+    if (rel?.blocking || rel?.following || user?.is_following) return false;
+    await xRequest("/1.1/blocks/create.json", formPost({ user_id: id }));
+    updateStore(store => {
+        const record = store.get(userRecordId(id));
+        if (!record) return;
+        record.setValue(false, "is_following");
+        record.setValue(false, "is_followed_by");
+        const r = record.getLinkedRecord("relationship_perspectives");
+        r?.setValue(true, "blocking");
+        r?.setValue(false, "following");
+        r?.setValue(false, "followed_by");
+    });
+    return true;
+}
+
 async function drainQueue() {
     const next = queue.shift();
     if (!next || !isEnabled(NAME)) {
         timer = undefined;
+        return;
+    }
+    if (isXWeb()) {
+        try {
+            if (await blockXWeb(next.id)) {
+                blocksThisLoad++;
+                recordBlock(next);
+                logger.info(`Blocked @${next.screenName} for "${next.phrase}"`);
+            }
+        } catch (e) {
+            logger.error(`Couldn't block @${next.screenName}`, e);
+        }
+        notifyStats();
+        timer = setTimeout(drainQueue, BLOCK_INTERVAL);
         return;
     }
     users ??= findByProps("block", "unblock", "selectLoggedInUser", "fetchOneByScreenName");
@@ -560,6 +621,36 @@ function filterEntries(entries: any[]) {
     return out;
 }
 
+/* ------------------------------ X's new app ------------------------------ */
+
+const fromXWeb = (p: XWebPost): Post => ({
+    id: p.id,
+    text: p.text,
+    author: p.author,
+    inner: [p.retweet, p.quote].filter((q): q is XWebPost => !!q).map(fromXWeb),
+});
+
+/** Filters the posts in a GraphQL response before X's store (and screen) gets them. */
+function filterPayload(data: unknown, variables: Record<string, unknown>, ssr: boolean) {
+    setTimeout(refreshNativeWords);
+    if (!matchers().length) return;
+    const focal = (variables.focalTweetId as string | undefined) ?? focalId();
+    const self = viewerId();
+    const hits = new Map<object, [string, Hit]>();
+    const removed = filterTimelines(data, content => {
+        const post = readXWebPost(content?.tweet_results?.result);
+        if (!post || post.id === focal) return false;
+        const hit = check(fromXWeb(post), self);
+        if (hit) hits.set(content, [post.id, hit]);
+        return !!hit;
+    }, { ssr, variables });
+    // Only what was actually removed counts (a batch is never emptied).
+    for (const content of removed) {
+        const h = hits.get(content);
+        if (h) apply(...h);
+    }
+}
+
 /* ---------------------------------- plugin ---------------------------------- */
 
 export default definePlugin({
@@ -635,13 +726,21 @@ export default definePlugin({
         onStop(addResponseObserver(res => {
             if (res.status !== 200) return;
             const path = res.url.pathname;
-            if (path.includes("/graphql/")) this.ingest(res.json());
+            // X's new app: posts are read from its GraphQL data (below) instead.
+            if (path.includes("/graphql/")) { if (!isXWeb()) this.ingest(res.json()); }
             else if (path.endsWith("/mutes/keywords/list.json")) setNativeWords((res.json() as any)?.muted_keywords);
             // You changed your muted words: fetch the new list.
             else if (/\/mutes\/keywords\/(create|destroy|update)\.json$/.test(path)) setTimeout(() => refreshNativeWords(true), 500);
         }));
-        // X's store appears with its first render; watch it from then on.
-        const poll = setInterval(() => { if (watchStore()) clearInterval(poll); }, 50);
+        onStop(addPayloadHandler((data, _operation, info) => {
+            try {
+                filterPayload(data, info.variables, info.ssr);
+            } catch (e) {
+                logger.error("Filtering failed", e);
+            }
+        }));
+        // The legacy app's store appears with its first render; watch it from then on.
+        const poll = setInterval(() => { if (isXWeb() || watchStore()) clearInterval(poll); }, 50);
         onStop(() => {
             clearInterval(poll);
             queue.length = 0;

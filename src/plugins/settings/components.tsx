@@ -5,12 +5,17 @@ import {
     type BooleanItemProps, type PivotProps, type SettingsScreenProps, type TextProps,
 } from "../../webpack/common";
 import { navigate } from "../../utils/router";
+import { isXWeb } from "../../xweb";
 import { useXTheme } from "./theme";
+import * as XWeb from "./xweb";
 
-// Thin wrappers around X's settings components. If X renames or removes one,
-// the wrapper degrades to plain markup instead of crashing the page.
+// Thin wrappers around X's settings components. In X's new app they render
+// copies of its markup (./xweb); in the legacy app they use X's own
+// components, and if X renames or removes one, the wrapper degrades to plain
+// markup instead of crashing the page.
 
 export function Screen(props: SettingsScreenProps) {
+    if (isXWeb()) return <XWeb.Screen {...props} />;
     const XScreen = getSettingsScreen();
     const ref = useXTheme();
     const body = <div ref={ref} className="vx-root">{props.children}</div>;
@@ -24,6 +29,7 @@ export function Screen(props: SettingsScreenProps) {
 }
 
 export function Pivot(props: PivotProps) {
+    if (isXWeb()) return <XWeb.Pivot {...props} />;
     const XPivot = getPivot();
     if (XPivot) return <XPivot {...props} />;
     const href = typeof props.link === "string" ? props.link : props.link?.pathname;
@@ -40,6 +46,7 @@ export function Pivot(props: PivotProps) {
 }
 
 export function BooleanItem(props: BooleanItemProps) {
+    if (isXWeb()) return <XWeb.BooleanItem {...props} />;
     const XBool = getBooleanItem();
     if (XBool) return <XBool {...props} />;
     return (
@@ -52,12 +59,14 @@ export function BooleanItem(props: BooleanItemProps) {
 }
 
 export function Description({ children }: { children: ReactNode }) {
+    if (isXWeb()) return <XWeb.Description>{children}</XWeb.Description>;
     const XDesc = getDescription();
     if (XDesc) return <XDesc description={children} />;
     return <div className="vx-empty">{children}</div>;
 }
 
 export function Text(props: TextProps) {
+    if (isXWeb()) return <span>{props.children}</span>;
     const XText = getText();
     if (XText) return <XText {...props} />;
     return <span>{props.children}</span>;

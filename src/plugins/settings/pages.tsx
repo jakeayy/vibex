@@ -1,12 +1,14 @@
 import { Fragment, useState } from "@vibex/react";
 import * as webpack from "../../webpack";
+import { isXWeb, xweb } from "../../xweb";
 import { listPlugins, getPluginSetting, setPluginEnabled, setPluginSetting } from "../manager";
 import { useSettingsVersion } from "../hooks";
 import type { PluginDef, PluginSetting } from "../types";
 import { BooleanItem, Button, Description, Icon, InfoRow, Logo, Pivot, ReloadBanner, Screen, Tag, Text } from "./components";
 import { icons } from "./icons";
 
-export const BASE = "/settings/vibex";
+export { BASE } from "./xweb";
+import { BASE } from "./xweb";
 
 const TARGET_NAMES = { userscript: "Userscript", chrome: "Chrome extension", firefox: "Firefox extension" };
 
@@ -42,6 +44,7 @@ export function AboutPage({ location }: RouteProps) {
     const modules = webpack.wreq ? Object.keys(webpack.wreq.m).length : 0;
     const loaded = webpack.wreq ? Object.keys(webpack.wreq.c).length : 0;
     const unapplied = webpack.unappliedPatches();
+    const xwebApp = isXWeb();
     const [copied, setCopied] = useState<string | null>(null);
 
     const copyDebug = async () => {
@@ -50,7 +53,9 @@ export function AboutPage({ location }: RouteProps) {
             build: VIBEX_BUILD_TIME,
             target: VIBEX_TARGET,
             userAgent: navigator.userAgent,
-            webpack: {
+            app: xwebApp ? "x-web" : "legacy",
+            xweb: xwebApp ? xweb.status : undefined,
+            webpack: xwebApp ? undefined : {
                 hookedEarly: webpack.hookedEarly, modules, loaded, ...webpack.stats,
                 unapplied: unapplied.map(p => ({ plugin: p.plugin, find: String(p.find) })),
             },
@@ -77,13 +82,23 @@ export function AboutPage({ location }: RouteProps) {
             <InfoRow label="Plugins enabled" value={`${plugins.filter(p => p.enabled).length} / ${plugins.length}`} />
 
             <h3 className="vx-subhead">Internals</h3>
-            <InfoRow label="Webpack hook" value={webpack.hookedEarly ? "Early (patches active)" : "Late (patches unavailable)"} />
-            <InfoRow label="Webpack modules" value={`${loaded} loaded / ${modules} known`} />
-            <InfoRow label="Patches applied" value={String(webpack.stats.patched.length)} />
-            {unapplied.length > 0 && (
-                <InfoRow label="Patches not applied" value={unapplied.map(p => p.plugin).join(", ")} />
-            )}
-            {webpack.stats.failed.length > 0 && <InfoRow label="Patches failed" value={String(webpack.stats.failed.length)} />}
+            {xwebApp ? <>
+                {/* X's new app is hooked at runtime; the webpack patches only apply to its legacy app. */}
+                <InfoRow label="X app" value="New (x-web)" />
+                <InfoRow label="React" value={xweb.status.react && xweb.status.jsx ? "Hooked" : "Not found"} />
+                <InfoRow label="Router" value={xweb.status.router ? "Hooked" : "Not found"} />
+                <InfoRow label="GraphQL data" value={xweb.status.relay ? "Hooked" : "Not found"} />
+                <InfoRow label="Feature switches" value={xweb.status.switches ? "Hooked" : "Not found"} />
+            </> : <>
+                <InfoRow label="X app" value="Legacy" />
+                <InfoRow label="Webpack hook" value={webpack.hookedEarly ? "Early (patches active)" : "Late (patches unavailable)"} />
+                <InfoRow label="Webpack modules" value={`${loaded} loaded / ${modules} known`} />
+                <InfoRow label="Patches applied" value={String(webpack.stats.patched.length)} />
+                {unapplied.length > 0 && (
+                    <InfoRow label="Patches not applied" value={unapplied.map(p => p.plugin).join(", ")} />
+                )}
+                {webpack.stats.failed.length > 0 && <InfoRow label="Patches failed" value={String(webpack.stats.failed.length)} />}
+            </>}
 
             <div className="vx-buttons">
                 <Button kind="primary" onClick={() => window.location.reload()}>Reload X</Button>

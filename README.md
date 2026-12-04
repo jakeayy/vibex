@@ -111,12 +111,21 @@ The page (no extension APIs) talks to the extension through `src/extension/bridg
 
 ```
 src/
-  index.ts            bootstrap: register plugins → hook webpack → start plugins
+  index.ts            bootstrap: register plugins → hook webpack and x-web → start plugins
   api.ts              window.VibeX
   webpack/
     index.ts          chunk hook, source patcher, module finders
     react/            JSX runtime + hooks forwarding to X's own React
     common.ts         X's router and settings UI components (SettingsScreen, Pivot, BooleanItem, …)
+  xweb/               hooks for X's new app (x-web), which has no webpack
+    index.ts          React element hook, router, app context, hydration timing
+    relay.ts          GraphQL payload handlers and Relay store access
+    timeline.ts       reading posts and filtering timelines in GraphQL data
+    switches.ts       feature switch values, applied after hydration
+    i18n.ts           text rewrites through X's i18n formatter
+    routes.ts         VibeX's settings routes
+    modules.ts        finding functions in X's loaded ES modules
+    api.ts            REST requests through X's own API client
   plugins/
     types.ts          definePlugin + plugin/setting types
     manager.ts        enable/disable, settings, lifecycle
@@ -131,7 +140,10 @@ src/
     noUpsells.ts      hide Premium upsells via switches
     mediaDownloader.ts Share-menu download item
     featureSwitchesAPI.ts core switch hook (required)
-    consoleShortcuts.ts webpack helpers in the console
+    bypassAgeVerification.ts age-restricted media as ordinary sensitive media
+    betterBlockedWords.tsx hide posts with muted words / phrases, block their authors
+    twitterFixes.ts   fixes for X's own code
+    consoleShortcuts.ts webpack and x-web helpers in the console
   core/               shared hooks plugins build on (feature switch resolvers, extension bridge)
   extension/          extension-only code: bridge content script, background script, network rulesets
   utils/              style helpers, router, storage, logger, network interceptors
@@ -143,6 +155,8 @@ src/
 - **CSP.** x.com's CSP blocks `eval` and `new Function`, and reports violations. Patched modules are compiled through an inline `<script>` that carries the page's own CSP nonce.
 - **React.** VibeX doesn't bundle React. `.tsx` files compile against `@vibex/react/jsx-runtime`, a shim that forwards to X's own React 19 runtime, found through webpack. Import hooks from `@vibex/react`, never from `react`: a second React copy would break hooks.
 - **Settings pages.** The Settings plugin patches X's settings route table to add `/settings/vibex`, `/about`, `/plugins` and `/plugins/:name` as real routes. X's router renders them in the detail column, and they appear in X's settings search. The pages are built from X's own `SettingsScreen`, `Pivot` and `BooleanItem` components, with plain-markup fallbacks if X renames one.
+
+- **X's new app (x-web).** Most pages are now served by a new app (TanStack Router, Relay, ES modules from `abs.twimg.com/x-web`). There VibeX hooks X's React element creation, router, Relay store and feature switches (`src/xweb/`), and changes nothing until React has hydrated the server-rendered page, because any earlier change makes React throw a hydration error. API calls, such as BetterBlockedWords' blocks and muted-word reloads, go through X's own request helper, which `src/xweb/modules.ts` finds by importing X's already-loaded modules. VibeX never signs or forges requests itself. Known limits: some Experiments overrides need a reload, and a hard reload of `/settings/vibex` is served by the legacy app.
 
 ## Built-in plugins
 
@@ -160,6 +174,26 @@ src/
 | TwitterFixes | Core: fixes for X's own code. Smoother scrolling, and profiles that can't break the page | Turns on two optimizations X wrote but ships disabled: `timeline_scroll_pointer_events_optimization` (no hover style recalcs while scrolling) and `responsive_web_offscreen_video_scroller_removal_enabled` (off-screen videos stop measuring their position on every scroll). Patches the profile header's location and the professional-profile spotlight lines (address, website, contact) to collapse line breaks and cap the length, since X's API accepts crafted text such as a 500,000-line "URL". Each fix can be turned off in its settings |
 | FeatureSwitchesAPI | Core: one patch on X's FeatureSwitches class, shared by all switch-overriding plugins | `core/featureSwitches.ts` → `addSwitchResolver()` |
 | ConsoleShortcuts | `vx` helpers in DevTools | — |
+| BypassAgeVerification | Shows age-restricted media like other sensitive media (behind X's usual "Show" cover) instead of the age verification prompt | Turns off `rweb_age_assurance_flow_enabled`; nothing is sent to X |
+
+### On X's new app (x-web)
+
+The table above describes the legacy app. Every plugin also works on X's new app, through the hooks in `src/xweb/` instead of webpack patches:
+
+| Plugin | On the new app |
+|---|---|
+| Settings | Adds VibeX to X's settings list and routes. A hard reload of `/settings/vibex` is served by the legacy app, where the page also works |
+| CleanSidebar | Hides nav links and More-menu entries with CSS, and keeps a Settings (gear) link when the More menu is hidden |
+| SponsorBegone | Drops promoted entries from every GraphQL timeline, answers video pre-roll ad requests with an empty list, and blocks telemetry as before |
+| OldTwitterBranding | Swaps the logo and favicon, sets X's blue and button colour variables, renames text through X's i18n formatter and the page title, all after hydration |
+| NoGrok | Same switches (applied after hydration), CSS for the floating drawer, and filters Grok posts from GraphQL timelines |
+| Experiments | Lists X's switch defaults plus your account's values. Overrides apply right away, though some only take effect after a reload |
+| NoUpsells | Same switches, applied after hydration |
+| MediaDownloader | Adds its item to X's lazily loaded Share menu, reading media from X's Relay store, and removes X's own Premium-only "Download video" so the item isn't listed twice |
+| BetterBlockedWords | Filters GraphQL timelines. Muted words and blocks go through X's own API client (found in X's modules), followed by the same store update X's Block button makes. Same limits: one block every 3 s, 50 per page load, never accounts you follow or whose follow status is unknown |
+| TwitterFixes | Keeps the profile header's location and website to one line with CSS (the new app already folds line breaks) |
+| BypassAgeVerification | Clears the age-verification action from posts' visibility data, so X shows the media blurred behind "Show" |
+| ConsoleShortcuts | Adds `vx.xweb`: router, app context, Relay store, `readRecord`, `findExport` |
 
 ## Writing a plugin
 

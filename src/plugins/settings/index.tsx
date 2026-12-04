@@ -3,6 +3,7 @@ import { getRouter } from "../../webpack/common";
 import { definePlugin } from "../types";
 import { AboutPage, BASE, HomePage, PluginPage, PluginsPage } from "./pages";
 import { styles } from "./styles";
+import { addSettingsEntry, addSettingsRoutes } from "./xweb";
 
 /** Shape of an entry in X's settings route table (see the patch below). */
 interface SettingsRoute {
@@ -57,6 +58,12 @@ export default definePlugin({
             },
         },
     ],
+
+    start({ onStop }) {
+        // X's new app: VibeX's pages as a route of their own, linked from the settings modal.
+        addSettingsRoutes({ HomePage, AboutPage, PluginsPage, PluginPage });
+        onStop(addSettingsEntry());
+    },
 
     addRoutes(sections: SettingsRoute[]) {
         try {

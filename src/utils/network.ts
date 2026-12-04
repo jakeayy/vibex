@@ -155,7 +155,7 @@ function install() {
 
         const method = (init?.method ?? (isReq ? input.method : "GET")).toUpperCase();
         const out = run({ url, method, body: init?.body });
-        if (out.blocked) return Promise.resolve(new Response(out.respond ?? "", { status: 200 }));
+        if (out.blocked) return Promise.resolve(new Response(out.respond ?? "", { status: 200, headers: { "content-type": contentType(out.respond) } }));
         if (out.url.href === url.href && out.body === init?.body) return observe(url, origFetch.call(this, input, init));
         return observe(out.url, origFetch.call(this, isReq ? new Request(out.url, input) : out.url, { ...init, body: out.body as BodyInit }));
     };
@@ -181,8 +181,9 @@ function fakeXhrSuccess(xhr: XMLHttpRequest, body = "") {
     define("responseText", body);
     define("response", xhr.responseType === "json" ? (body ? JSON.parse(body) : null) : body);
     define("responseURL", "");
-    xhr.getAllResponseHeaders = () => "";
-    xhr.getResponseHeader = () => null;
+    const type = contentType(body);
+    xhr.getAllResponseHeaders = () => `content-type: ${type}\r\n`;
+    xhr.getResponseHeader = (name: string) => (name.toLowerCase() === "content-type" ? type : null);
     setTimeout(() => {
         for (const type of ["readystatechange", "load", "loadend"]) {
             xhr.dispatchEvent(new ProgressEvent(type));
@@ -191,6 +192,11 @@ function fakeXhrSuccess(xhr: XMLHttpRequest, body = "") {
 }
 
 /* --------------------------------- helpers -------------------------------- */
+
+/** Content type of a fake response: X's new app rejects GraphQL answers that aren't labelled JSON. */
+function contentType(body = "") {
+    return /^\s*[{[]/.test(body) ? "application/json; charset=utf-8" : "text/plain; charset=utf-8";
+}
 
 /** API path without host or the `/i/api` prefix X uses for same-origin calls. */
 export function apiPath(url: URL) {

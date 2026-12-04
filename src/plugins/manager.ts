@@ -3,6 +3,7 @@ import { addStyle, removeStyle } from "../utils/dom";
 import { getSettings, saveSettings, type PluginState } from "../utils/storage";
 import { onRouteChange } from "../utils/router";
 import { addPatch } from "../webpack";
+import { refreshSwitches } from "../xweb/switches";
 import type { PluginContext, PluginDef } from "./types";
 
 const logger = new Logger("PluginManager", "#34d399");
@@ -104,6 +105,8 @@ export function setPluginEnabled(name: string, enabled: boolean): boolean {
     saveSettings();
     if (enabled) startPlugin(name);
     else stopPlugin(name);
+    // Switch resolvers read plugin state; X's new app re-renders what it built from switches.
+    refreshSwitches();
     return !!rt.def.patches?.length && rt.patchesApplied !== enabled;
 }
 
@@ -118,6 +121,7 @@ export function setPluginSetting(name: string, key: string, value: unknown) {
         stopPlugin(name);
         startPlugin(name);
     }
+    refreshSwitches();
 }
 
 export function getPluginSetting(name: string, key: string) {

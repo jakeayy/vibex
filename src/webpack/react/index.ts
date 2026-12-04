@@ -1,13 +1,15 @@
-// X's React instance, resolved lazily from webpack. Import hooks from here
-// (`import { useState } from "@vibex/react"`), never from "react" itself:
-// React is not bundled, and a second copy would break hooks.
+// X's React instance, resolved lazily: captured from X's bundle in the new
+// app (src/xweb), found through webpack in the legacy one. Import hooks from
+// here (`import { useState } from "@vibex/react"`), never from "react"
+// itself: React is not bundled, and a second copy would break hooks.
 import type * as ReactTypes from "react";
 import { find, filters } from "..";
+import { xweb } from "../../xweb";
 
 let react: typeof ReactTypes | undefined;
 
 export function getReact(): typeof ReactTypes {
-    react ??= find(filters.byProps("useState", "useEffect", "createElement", "Fragment"));
+    react ??= xweb.react ?? find(filters.byProps("useState", "useEffect", "createElement", "Fragment"));
     if (!react) throw new Error("VibeX: X's React is not loaded yet");
     return react;
 }

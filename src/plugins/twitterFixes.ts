@@ -1,4 +1,5 @@
 import { addSwitchResolver, withValue } from "../core/featureSwitches";
+import { css } from "../utils/css";
 import { getPluginSetting, isEnabled } from "./manager";
 import { definePlugin } from "./types";
 
@@ -36,6 +37,26 @@ addSwitchResolver((name, result) => {
  * renders millions of pixels tall and freezes the page).
  */
 const MAX_PROFILE_TEXT = 120;
+
+/**
+ * X's new app shows the location and website in the profile header's info
+ * row (each item an icon plus text). It already folds line breaks into
+ * spaces; this keeps each item to one line, cut with an ellipsis.
+ */
+const PROFILE_CSS = css`
+main div:has(> svg[data-icon="icon-location-pin"]) > :not(svg),
+main div:has(> svg[data-icon="icon-link"]) > :not(svg) {
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+main div:has(> svg[data-icon="icon-location-pin"]),
+main div:has(> svg[data-icon="icon-link"]) {
+    max-width: 100%;
+    min-width: 0;
+}
+`;
 
 /** Collapses every whitespace run (line breaks included) to one space and caps the length. */
 function oneLine(text: unknown): unknown {
@@ -90,4 +111,8 @@ export default definePlugin({
     ],
 
     oneLine,
+
+    start({ settings, addStyle }) {
+        if (settings.singleLineProfileText) addStyle(PROFILE_CSS);
+    },
 });
