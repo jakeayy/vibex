@@ -195,7 +195,8 @@ const common = {
     minify: !watch,
     target: "es2022",
     charset: "utf8",
-    legalComments: "none",
+    // Keeps the notices of bundled code (gifenc's MIT license, in src/utils/gif.ts).
+    legalComments: "eof",
     logLevel: "info",
     loader: { ".svg": "text" }, // inline the logo straight from assets/logo.svg
 };

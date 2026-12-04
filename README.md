@@ -138,7 +138,7 @@ src/
     noGrok.ts         remove Grok UI, block Grok edits of your media by default
     experiments.tsx   browse / override feature switches
     noUpsells.ts      hide Premium upsells via switches
-    mediaDownloader.ts Share-menu download item
+    mediaDownloader.ts download buttons: Share menu, per-media hover, video player menu
     featureSwitchesAPI.ts core switch hook (required)
     bypassAgeVerification.ts age-restricted media as ordinary sensitive media
     betterBlockedWords.tsx hide posts with muted words / phrases, block their authors
@@ -146,7 +146,7 @@ src/
     consoleShortcuts.ts webpack and x-web helpers in the console
   core/               shared hooks plugins build on (feature switch resolvers, extension bridge)
   extension/          extension-only code: bridge content script, background script, network rulesets
-  utils/              style helpers, router, storage, logger, network interceptors
+  utils/              style helpers, router, storage, logger, network interceptors, MP4 → GIF
 ```
 
 ## How it hooks X
@@ -169,7 +169,7 @@ src/
 | NoGrok | Removes Grok and Grok Imagine (sidebar tab, post buttons, floating button, edit-image and profile "Edit with Imagine" buttons, prompts) blocks Grok edits of your media by default, and hides posts by or @mentioning @grok, and blocks X's background Grok requests | Answers `false` for X's Grok feature switches, hides the floating drawer, defaults the media "Block modifications by Grok" option to on, and filters timeline batches using posts classified from API responses (an all-Grok batch is left as-is so X doesn't keep fetching) |
 | Experiments | Browse all of X's feature switches (server default vs. your account) and override them | Overrides through the FeatureSwitchesAPI resolver chain; no descriptions, since X publishes none and community lists only guess from names |
 | NoUpsells | Hides Premium / Verified upsells, promo banners, app-load paywalls and "Boost" nudges | Turns off only switches that *display* upsells; paid features (`subscriptions_feature_*`, long video, …) are untouched |
-| MediaDownloader | "Download photo / video / GIF" in every post's Share menu, original quality | Adds an item to X's share-menu item table; respects creators who disabled downloads (setting) |
+| MediaDownloader | "Download photo / video / GIF" in every post's Share menu (all of a post's media), original quality. GIFs are saved as real `.gif` files (setting) | Adds an item to X's share-menu item table; respects creators who disabled downloads (setting). X stores GIFs as MP4s: `utils/gif.ts` decodes the frames with WebCodecs (or a hidden `<video>` where WebCodecs is missing) and encodes them with [gifenc](https://github.com/mattdesl/gifenc) using one shared palette and transparent unchanged pixels. Browsers that randomize canvas data (Firefox's resistFingerprinting, LibreWolf) get the MP4 |
 | BetterBlockedWords | Hides or blocks the author of posts containing your X muted words (one action for all) and your own phrases or regexes (an action per phrase); counts posts hidden and users blocked | Filters X's timeline pipeline using posts from API responses and X's own post store (the home timeline restored from X's saved session is rechecked and pruned with X's `REMOVE_TWEETS` action). Reads muted words through X's API client; blocks through X's own Users `block` action, one every 3 s, max 50 per page load, never accounts you follow |
 | TwitterFixes | Core: fixes for X's own code. Smoother scrolling, and profiles that can't break the page | Turns on two optimizations X wrote but ships disabled: `timeline_scroll_pointer_events_optimization` (no hover style recalcs while scrolling) and `responsive_web_offscreen_video_scroller_removal_enabled` (off-screen videos stop measuring their position on every scroll). Patches the profile header's location and the professional-profile spotlight lines (address, website, contact) to collapse line breaks and cap the length, since X's API accepts crafted text such as a 500,000-line "URL". Each fix can be turned off in its settings |
 | FeatureSwitchesAPI | Core: one patch on X's FeatureSwitches class, shared by all switch-overriding plugins | `core/featureSwitches.ts` → `addSwitchResolver()` |
@@ -189,7 +189,7 @@ The table above describes the legacy app. Every plugin also works on X's new app
 | NoGrok | Same switches (applied after hydration), CSS for the floating drawer, and filters Grok posts from GraphQL timelines |
 | Experiments | Lists X's switch defaults plus your account's values. Overrides apply right away, though some only take effect after a reload |
 | NoUpsells | Same switches, applied after hydration |
-| MediaDownloader | Adds its item to X's lazily loaded Share menu, reading media from X's Relay store, and removes X's own Premium-only "Download video" so the item isn't listed twice |
+| MediaDownloader | The Share menu item downloads all of a post's media, read from X's Relay store. Each photo and GIF also gets its own download button on hover (X's own Button component, top corner), and videos get "Download video" in the player's settings (cog) menu, replacing X's Premium-only item there and in the Share menu so nothing is listed twice |
 | BetterBlockedWords | Filters GraphQL timelines. Muted words and blocks go through X's own API client (found in X's modules), followed by the same store update X's Block button makes. Same limits: one block every 3 s, 50 per page load, never accounts you follow or whose follow status is unknown |
 | TwitterFixes | Keeps the profile header's location and website to one line with CSS (the new app already folds line breaks) |
 | BypassAgeVerification | Clears the age-verification action from posts' visibility data, so X shows the media blurred behind "Show" |
