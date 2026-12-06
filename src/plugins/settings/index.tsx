@@ -1,7 +1,7 @@
 import type { ComponentType } from "@vibex/react";
 import { getRouter } from "../../webpack/common";
 import { definePlugin } from "../types";
-import { AboutPage, BASE, HomePage, PluginPage, PluginsPage } from "./pages";
+import { AboutPage, BASE, HomePage, PluginPage, PluginsPage, ThemesPage } from "./pages";
 import { styles } from "./styles";
 import { addSettingsEntry, addSettingsRoutes } from "./xweb";
 
@@ -61,7 +61,7 @@ export default definePlugin({
 
     start({ onStop }) {
         // X's new app: VibeX's pages as a route of their own, linked from the settings modal.
-        addSettingsRoutes({ HomePage, AboutPage, PluginsPage, PluginPage });
+        addSettingsRoutes({ HomePage, AboutPage, PluginsPage, PluginPage, ThemesPage });
         onStop(addSettingsEntry());
     },
 

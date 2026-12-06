@@ -1,7 +1,8 @@
 import { Fragment, useState } from "@vibex/react";
 import * as webpack from "../../webpack";
 import { isXWeb, xweb } from "../../xweb";
-import { listPlugins, getPluginSetting, setPluginEnabled, setPluginSetting } from "../manager";
+import { listPlugins, getPluginSetting, isEnabled, setPluginEnabled, setPluginSetting } from "../manager";
+import { CustomCssEditor, enableThemes, ThemePicker } from "../themes";
 import { useSettingsVersion } from "../hooks";
 import type { PluginDef, PluginSetting } from "../types";
 import { BooleanItem, Button, Description, Icon, InfoRow, Logo, Pivot, ReloadBanner, Screen, Tag, Text } from "./components";
@@ -35,6 +36,34 @@ export function HomePage({ location }: RouteProps) {
                 link={`${BASE}/plugins`}
                 thumbnail={<Icon path={icons.plugin} />}
             />
+            {/* Themes are written for X's new app only. */}
+            {isXWeb() && <Pivot
+                label="Themes"
+                description="Change how X looks, or add your own CSS."
+                link={`${BASE}/themes`}
+                thumbnail={<Icon path={icons.palette} />}
+            />}
+        </Screen>
+    );
+}
+
+/** The Themes plugin's settings on a page of their own (X's new app only). */
+export function ThemesPage({ location }: RouteProps) {
+    useSettingsVersion();
+    const set = (key: string) => (value: unknown) => {
+        setPluginSetting("Themes", key, value);
+        enableThemes();
+    };
+    return (
+        <Screen location={location} title="Themes" screenType="secondaryDetail" backLocation={BASE}>
+            <Description>
+                {"Pick a look for X; it changes right away. Themes restyle X's new app with CSS, so they don't change what X shows."
+                    + (isEnabled("Themes") ? "" : " The Themes plugin is off; picking a theme turns it on.")}
+            </Description>
+            <h3 className="vx-subhead">Theme</h3>
+            <ThemePicker value={getPluginSetting("Themes", "theme") as string} set={set("theme")} />
+            <h3 className="vx-subhead">Custom CSS</h3>
+            <CustomCssEditor value={getPluginSetting("Themes", "customCss") as string} set={set("customCss")} />
         </Screen>
     );
 }

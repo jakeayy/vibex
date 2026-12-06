@@ -141,6 +141,9 @@ src/
     mediaDownloader.ts download buttons: Share menu, per-media hover, video player menu
     featureSwitchesAPI.ts core switch hook (required)
     bypassAgeVerification.ts age-restricted media as ordinary sensitive media
+    themes.tsx        applies the selected theme and custom CSS (x-web only), theme picker
+  themes/             built-in themes (add yours in index.ts)
+    classic2014/      Twitter's 2014 web page: colours (light and night), layout, tweets, and the profile card and header it builds
     betterBlockedWords.tsx hide posts with muted words / phrases, block their authors
     twitterFixes.ts   fixes for X's own code
     consoleShortcuts.ts webpack and x-web helpers in the console
@@ -175,6 +178,7 @@ src/
 | FeatureSwitchesAPI | Core: one patch on X's FeatureSwitches class, shared by all switch-overriding plugins | `core/featureSwitches.ts` → `addSwitchResolver()` |
 | ConsoleShortcuts | `vx` helpers in DevTools | — |
 | BypassAgeVerification | Shows age-restricted media like other sensitive media (behind X's usual "Show" cover) instead of the age verification prompt | Turns off `rweb_age_assurance_flow_enabled`; nothing is sent to X |
+| Themes | Restyles X with a theme (built in: **Twitter 2014**, with 2014's page layout and tweets, light or night) and your own CSS, picked under **Settings → VibeX → Themes**. New app only | See [Themes](#themes) |
 
 ### On X's new app (x-web)
 
@@ -194,6 +198,7 @@ The table above describes the legacy app. Every plugin also works on X's new app
 | TwitterFixes | Keeps the profile header's location and website to one line with CSS (the new app already folds line breaks) |
 | BypassAgeVerification | Clears the age-verification action from posts' visibility data, so X shows the media blurred behind "Show" |
 | ConsoleShortcuts | Adds `vx.xweb`: router, app context, Relay store, `readRecord`, `findExport` |
+| Themes | Only here: themes are written against the new app's CSS variables, and the legacy app is left as it is |
 
 ## Writing a plugin
 
@@ -243,6 +248,57 @@ handleClick() { /* ... */ },
 ```
 
 Patches are applied only when the page loads, so toggling a plugin that has patches shows a "Reload needed" banner. Patched code can still read settings live: CleanSidebar's patches route X's data through `$self` functions that check the current settings, and its React wrapper re-renders on change. Patches that never matched are listed on the About page. Use `[\w$]+` rather than hard-coding minified variable names, because they change on every X deploy.
+
+### Themes
+
+Themes restyle X's new app (x-web) only. Its styles come from a small set of CSS variables on `<html>`: colours (`--x-bg-primary`, `--x-fg-primary`, `--x-fg-secondary`, `--x-fg-brand`, `--x-border-normal`, `--x-btn-primary`, `--x-btn-brand`, …), the font (`--x-font-brand`), text size (`--x-root-font-size`, `--x-font-scale`) and corner radius (`--x-radius-m`). A theme overrides those and adds rules of its own. The Themes plugin starts at document-start, so the theme is in place before X paints. It recognises the new app by the `data-app-version` attribute on `<html>`, which the legacy app's page doesn't have.
+
+**Twitter 2014** recreates Twitter's web page from late 2014, with colours, fonts, sizes and layout taken from its October 2014 stylesheets (via the Wayback Machine):
+
+- white columns on a `#F5F8FA` page, `#E1E8ED` borders, `#292F33` text and `#8899A6` secondary text;
+- Helvetica Neue at 14px;
+- `#0084B4` links and square-cornered `#55ACEE` buttons;
+- square avatars;
+- a gold `#FFAC33` Favorite star instead of the heart, and green `#5C913B` Retweets;
+- the 46px top bar instead of the sidebar: Home, Notifications, Discover and Me on the left (X's other pages follow as icons), the bird in the middle, then search, messages, the settings cog (X's More menu), your avatar (the account menu) and the Tweet button;
+- a 1190px page of three columns: your profile card (banner, avatar, TWEETS / FOLLOWING / FOLLOWERS) and trends on the left, the stream in the middle, and Who to follow, news and the footer on the right;
+- 2014's tweets: a 48px square avatar in a 58px gutter, the bold name, @username and time on one line, 14px text (16px on profiles, 26px Helvetica Neue Light on a tweet's own page), "… retweeted" lines in small grey type, and a left-aligned row of small grey Reply, Retweet and Favorite actions with bold counts. X's view counts are hidden;
+- on profiles, the full-width header photo with a stats bar under it (TWEETS, FOLLOWING, FOLLOWERS, FAVORITES, LISTS), the big avatar overlapping both, the Follow / Message / Edit profile buttons at the bar's right end, and the bio as a header card in the left column.
+
+The top bar and columns are X's own elements, restyled with CSS (never moved, so React keeps working with them): unread counts, menus and the composer behave as usual. The profile card and the profile header are VibeX's own elements (`classic2014/dashboard.ts`), filled from X's REST API through X's own client (`account/verify_credentials`, `users/show`). They fail open: X's own profile header stays until the data is in, and stays if it can't be loaded. The layout needs a window at least 1220px wide; narrower windows get the colours and tweets on X's layout.
+
+It follows X's Light or Dark display setting. Twitter had no dark mode in 2014, so in X's dark mode it uses the palette of the night mode Twitter added later (`#15202B` columns on `#10171E`, `#38444D` borders) with 2014's blues and layout. The palette is a set of `--vx14-*` variables per `data-theme`, so X's menus, dialogs and photo viewer, which carry their own `data-theme`, get the matching one. Pair it with OldTwitterBranding for the bird and the Tweet wording.
+
+```ts
+import { css } from "../utils/css";
+import { defineTheme } from "./types";
+
+export default defineTheme({
+    id: "my-theme",                 // stored in settings; keep it stable
+    name: "My theme",
+    description: "Shown in the theme picker.",
+    authors: ["you"],
+    colorScheme: "light",           // optional: force X's light or dark mode underneath
+    swatches: ["#fff", "#e0245e"],  // up to 4 colours for the picker
+    css: css`
+        :root, :root[data-theme], [data-theme] {
+            --x-fg-brand: #e0245e !important;
+        }
+    `,
+    start() { /* optional, for what CSS can't do; return a cleanup */ },
+});
+```
+
+Then add it to `src/themes/index.ts`. Some notes:
+
+- Override variables on `:root, :root[data-theme], [data-theme]` with `!important`. X sets them per theme with more specific selectors, and its menus and dialogs carry their own `data-theme`.
+- X's `dark:` utility classes key on `data-theme="dark"`, so a light theme should set `colorScheme: "light"`. Otherwise users in X's dark mode get dark-mode hover washes on your light page.
+- In browsers with `corner-shape` support, X sets `--x-radius-m` on each `.rounded-*` element itself. Override it there too (see `classic2014/colors.ts`).
+- X's chat is a separate app in an open shadow root, which page stylesheets don't reach. The Themes plugin adds the theme's CSS (and the custom CSS) to open shadow roots as an adopted stylesheet. It leaves their `data-theme` alone (the chat puts it back), so tokens there are overridden only by `[data-theme]` rules with `!important`.
+- `start()` runs once the theme is applied, from document-start on, before X has rendered. Wait for `afterHydration()` (in `src/xweb`) before adding elements to the page, keep them outside React's tree, and remove everything in the returned cleanup: themes are switched live.
+- Icons are `<path>`s, so CSS `d: path("…")` can redraw one. The 2014 theme turns the Like heart (the `#icon-heart` sprite symbol and `svg[data-icon="icon-heart-fill"]`) into a star this way.
+
+Custom CSS from the Themes page is applied after the theme, and also with X's default look.
 
 ### Console helpers
 

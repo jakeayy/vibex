@@ -102,7 +102,7 @@ function minifyCssPlugin({ report }) {
                 if (!src.includes("css`")) return { contents: src, loader };
 
                 let out = "", last = 0;
-                for (const m of src.matchAll(/(?<![\w$.])css`/g)) {
+                for (const m of src.matchAll(/(?<![\w$.`])css`/g)) {
                     if (m.index < last) continue;
                     const tpl = readTemplate(src, m.index + 4);
                     let replacement;

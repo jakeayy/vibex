@@ -147,6 +147,7 @@ export interface XWebPages {
     AboutPage(props: any): ReactNode;
     PluginsPage(props: any): ReactNode;
     PluginPage(props: any): ReactNode;
+    ThemesPage(props: any): ReactNode;
 }
 
 /** One catch-all route under /settings/vibex, dispatching on the rest of the path. */
@@ -156,6 +157,7 @@ export function addSettingsRoutes(pages: XWebPages) {
         const rest = path.slice(BASE.length).replace(/^\/|\/$/g, "").split("/");
         const props = { location, match: { params: { name: rest[1] ?? "" } } };
         if (rest[0] === "about") return <pages.AboutPage {...props} />;
+        if (rest[0] === "themes") return <pages.ThemesPage {...props} />;
         if (rest[0] === "plugins" && rest[1]) return <pages.PluginPage key={rest[1]} {...props} />;
         if (rest[0] === "plugins") return <pages.PluginsPage {...props} />;
         return <pages.HomePage {...props} />;

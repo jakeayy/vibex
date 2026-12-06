@@ -63,9 +63,14 @@ export const xweb = {
     status: { react: false, jsx: false, router: false, relay: false, switches: false },
 };
 
-/** True on pages served by X's new app. */
+/**
+ * True on pages served by X's new app. Its server-rendered <html> carries
+ * `data-app-version` (the legacy app's doesn't), which is there from
+ * document-start on, before any of X's scripts have run.
+ */
 export function isXWeb() {
     return !!(xweb.initialData || xweb.router)
+        || !!document.documentElement?.hasAttribute("data-app-version")
         || !!document.querySelector?.('script[type="module"][src*="/x-web/"], link[rel="modulepreload"][href*="/x-web/"]');
 }
 
