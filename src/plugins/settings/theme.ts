@@ -6,9 +6,8 @@ function rgb(color: string): [number, number, number] | null {
 }
 
 /**
- * X's components theme themselves; our few custom controls (buttons, inputs)
- * get CSS variables derived from X's rendered page instead, so they follow
- * Light / Dim / Lights out as well.
+ * X's components theme themselves. Our own controls get CSS variables read
+ * from X's rendered page, so they follow Light, Dim and Lights out too.
  */
 export function applyTheme(el: HTMLElement) {
     const scheme = document.documentElement.style.colorScheme === "light" ? "light" : "dark";

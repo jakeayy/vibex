@@ -1,5 +1,5 @@
-// One command to cut a release: bump the version, build, then ship to the
-// Firefox and Chrome stores using the existing sign/publish scripts.
+// Bumps the version, builds, and ships to both stores with the sign and
+// publish scripts.
 //
 //   node scripts/release.mjs [options]
 //
@@ -17,8 +17,6 @@
 // Credentials come from the environment or .env, same as the underlying scripts.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-
-/* -------------------------------- arguments -------------------------------- */
 
 let bump = "patch";
 let versionArg, noBump = false;
@@ -54,8 +52,6 @@ if (!doFirefox && !doChrome) {
     process.exit(2);
 }
 
-/* --------------------------------- helpers --------------------------------- */
-
 /** Runs a command, inheriting stdio. Returns true on success. In dry-run, just logs. */
 function run(cmd, args) {
     console.log(`$ ${cmd} ${args.join(" ")}`);
@@ -65,9 +61,7 @@ function run(cmd, args) {
 
 const version = () => JSON.parse(readFileSync("package.json", "utf8")).version;
 
-/* --------------------------------- release --------------------------------- */
-
-// 1. Version bump (npm version also commits + tags; requires a clean tree).
+// 1. Bump. npm version commits and tags, so the tree must be clean.
 if (!noBump) {
     const spec = versionArg ?? bump;
     if (!run("npm", ["version", spec, "-m", "Release v%s"])) {
@@ -78,14 +72,14 @@ if (!noBump) {
 console.log(`\n=== Releasing v${version()} ===`);
 console.log(`  Firefox: ${doFirefox ? firefox : "skipped"}   Chrome: ${doChrome ? chrome : "skipped"}\n`);
 
-// 2. Build only the targets we're shipping.
+// 2. Build only the targets being shipped.
 const targets = [doFirefox && "firefox", doChrome && "chrome"].filter(Boolean);
 if (!run("node", ["build.mjs", `--target=${targets.join(",")}`])) {
     console.error("\nBuild failed. Aborting.");
     process.exit(1);
 }
 
-// 3. Ship each store. Run both even if one fails, then summarize.
+// 3. Ship to each store. Both run even if one fails.
 const results = {};
 if (doFirefox) results.Firefox = run("node", ["scripts/sign-firefox.mjs", "--channel", firefox]);
 if (doChrome) results.Chrome = run("node", ["scripts/publish-chrome.mjs", ...(chrome === "submit" ? ["--publish"] : [])]);
@@ -100,7 +94,7 @@ if (!allOk) {
     process.exit(1);
 }
 
-// 4. Optionally push the release commit and tag.
+// 4. Push the commit and tag (--push).
 if (push && !noBump) {
     if (!run("git", ["push", "--follow-tags"])) { console.error("\nPush failed."); process.exit(1); }
 } else if (push) {

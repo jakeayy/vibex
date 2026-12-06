@@ -9,10 +9,9 @@ import { isXWeb } from "../../xweb";
 import { useXTheme } from "./theme";
 import * as XWeb from "./xweb";
 
-// Thin wrappers around X's settings components. In X's new app they render
-// copies of its markup (./xweb); in the legacy app they use X's own
-// components, and if X renames or removes one, the wrapper degrades to plain
-// markup instead of crashing the page.
+// Wrappers around X's settings components. The new app gets copies of X's
+// markup (./xweb). The legacy app gets X's own components, with plain markup
+// as a fallback if X renames or removes one.
 
 export function Screen(props: SettingsScreenProps) {
     if (isXWeb()) return <XWeb.Screen {...props} />;
@@ -72,14 +71,10 @@ export function Text(props: TextProps) {
     return <span>{props.children}</span>;
 }
 
-/* ------------------------------ our own bits ------------------------------ */
-
 export function Icon({ path }: { path: string }) {
     return <svg className="vx-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={path} /></svg>;
 }
 
-// The VibeX logo, inlined straight from assets/logo.svg at build time (esbuild's
-// text loader), so there's a single source and nothing to keep in sync.
 export function Logo() {
     return <span className="vx-logo" role="img" aria-label="VibeX" dangerouslySetInnerHTML={{ __html: logo }} />;
 }

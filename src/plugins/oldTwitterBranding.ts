@@ -16,8 +16,6 @@ const X_BLUE = /#1D9BF0/gi;
 const X_BLUE_RGB = /(rgba?\(\s*)29(\s*,\s*)155(\s*,\s*)240/g;
 const TWITTER_BLUE = "#1DA1F2";
 
-/* ------------------------------- text rewrite ------------------------------- */
-
 // Applied to X's English string catalog. Order matters: "X Corp." before "X".
 const TEXT_RULES: [RegExp, string | ((...m: string[]) => string)][] = [
     [/\bX Corp\./g, "Twitter, Inc."],
@@ -32,11 +30,9 @@ const TEXT_RULES: [RegExp, string | ((...m: string[]) => string)][] = [
 const rename = (text: string) => TEXT_RULES.reduce((v, [re, to]) => v.replace(re, to as any), text);
 
 /**
- * Rewrites the string literals in a catalog module's source. Literals are
- * tokenized left to right (so an apostrophe inside "Don't" can't pair up
- * with a later quote), code between them is left alone, literals used as
- * object keys are skipped (they're lookup keys), and `${}` expressions inside
- * template literals are kept as-is.
+ * Rewrites string literals in a catalog module's source. Tokenizes left to
+ * right so a quote inside "Don't" can't pair with a later one. Skips object
+ * keys (lookup keys) and `${}` expressions.
  */
 function renameCatalog(source: string) {
     return source.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`/g, (lit, offset: number) => {
@@ -60,8 +56,8 @@ function unescapeJs(body: string) {
 
 /**
  * Rewrites the values of a `JSON.parse('{"source text":"translation"}')` catalog.
- * Parsed properly instead of by regex: keys are lookup keys and must survive
- * untouched, and the JSON contains escaped quotes that trip up pattern matching.
+ * Parsed rather than regex-matched: keys must stay untouched, and escaped
+ * quotes break patterns.
  */
 function renameJsonCatalog(source: string) {
     return source.replace(/JSON\.parse\('((?:[^'\\]|\\[\s\S])*)'\)/, (m, body: string) => {
@@ -74,8 +70,6 @@ function renameJsonCatalog(source: string) {
         }
     });
 }
-
-/* ------------------------------ X's new app ------------------------------ */
 
 // X's new app can't be patched at the source (see src/xweb), so there:
 //  - colours are CSS variables, overridden in CSS;
@@ -156,8 +150,6 @@ function startXWeb({ birdLogo, twitterNames }: Record<string, unknown>, onStop: 
         mo.disconnect();
     });
 }
-
-/* ---------------------------------- plugin ---------------------------------- */
 
 // Patch replacements run at page load, when X's modules are installed, and
 // read the settings then. That's why every setting below needs a reload.

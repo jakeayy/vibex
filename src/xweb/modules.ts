@@ -1,12 +1,10 @@
-// X's own functions in x-web's ES modules. Unlike the legacy app's webpack
-// modules, ES modules have no registry to search, but importing a module's
-// URL again returns the instance X already loaded, with all its exports. So
-// VibeX finds a function by importing X's modules and testing their exports,
-// the way findModuleByCode searches webpack modules.
+// Finds X's functions in x-web's ES modules. There is no module registry, but
+// re-importing a module's URL returns the instance X already loaded, so VibeX
+// imports X's modules and tests their exports.
 //
-// Only modules X has already run are imported (importing one it hasn't
-// would run it early). Each of X's chunks records its own URL in Sentry's
-// debug ID table as it runs, which gives exactly that list.
+// Only modules X has already run are imported; importing others would run
+// them early. Sentry's debug ID table lists them: each chunk adds its URL as
+// it runs.
 import { Logger } from "../utils/logger";
 
 const logger = new Logger("XWebModules", "#22d3ee");

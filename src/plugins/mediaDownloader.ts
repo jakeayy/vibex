@@ -94,15 +94,10 @@ function label(tweet: Tweet, count: number) {
 
 let downloadIcon: unknown;
 
-/* ------------------------------ X's new app ------------------------------ */
-
-// Three places, all built from X's own components:
-//  - each photo and GIF gets a download button while it's hovered (like X's
-//    "Edit image"): X's media item component is wrapped to add it;
-//  - videos get "Download video" in the player's settings (gear) menu, where
-//    X keeps a Premium-only item of its own;
-//  - the Share menu (ShareMenuContent) gets an item that downloads them all,
-//    replacing X's Premium-only "Download video".
+// The new app gets three download points, built from X's own components: a
+// hover button on each photo and GIF, "Download video" in the player's
+// settings menu, and a Share menu item for all media. The last two replace
+// X's Premium-only "Download video".
 
 /** X's download icon (icon-download), as X's icon components render it. */
 const XWEB_DOWNLOAD = "M13 3v9.59l3.3-3.3 1.4 1.42-5.7 5.7-5.7-5.7 1.4-1.42 3.3 3.3V3zM4 17v4h16v-4h2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-4z";
@@ -196,10 +191,9 @@ function useHydrated() {
 const wrappedMenus = new WeakMap<object, Function>();
 
 /**
- * ShareMenuContent (lazily loaded), plus a download item when the post has
- * media. X also passes the same props through a small wrapper component per
- * post; wrapping that one too is harmless (its output has no items, and it
- * creates the real menu through jsx, where this hook sees it).
+ * ShareMenuContent plus a download item when the post has media. X's
+ * per-post wrapper with the same props gets wrapped too, harmlessly: it has
+ * no items of its own.
  */
 const wrapShareMenu = (Original: object) => wrapper(wrappedMenus, Original, Original => function VibeXShareMenu(props: Record<string, any>) {
     if (!isEnabled(NAME)) return renderComponent(Original, props);
@@ -231,9 +225,8 @@ const findXButton = lazyXExport("Button", (_fn, src) =>
 let XButton: Function | undefined;
 
 /**
- * X's Button, once found. Looked up when the first button renders (after
- * hydration, so X's modules have loaded); until then, a plain button with
- * X's classes stands in.
+ * X's Button, looked up on first render (after hydration, when X's modules
+ * have loaded). A plain button with X's classes stands in until then.
  */
 function useXButton() {
     const [button, setButton] = useState<Function | undefined>(() => XButton);
@@ -321,10 +314,8 @@ function MediaDownloadButton({ download }: { download: Download }) {
 const wrappedItems = new WeakMap<object, Function>();
 
 /**
- * X's media item (one per photo, GIF or video of a post; `index` picks it),
- * with the download button next to it. Its parent is positioned (X puts its
- * own "Edit image" button there the same way), and the wrapper always
- * returns the same shape so React never remounts the media.
+ * X's media item with the download button next to it. Always returns the
+ * same shape, so React never remounts the media.
  */
 const wrapMediaItem = (Original: object) => wrapper(wrappedItems, Original, Original => function VibeXMediaItem(props: Record<string, any>) {
     let button = null;

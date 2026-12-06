@@ -1,33 +1,13 @@
-// Signs the built Firefox extension through addons.mozilla.org (AMO), so it can
-// be installed permanently in release Firefox instead of as a temporary add-on.
+// Signs dist/firefox/ through addons.mozilla.org (AMO). Unlisted (default)
+// saves the signed .xpi to dist/vibex-firefox.xpi; listed submits to the AMO
+// store for review. Options and credentials: README, "Firefox".
 //
 //   node scripts/sign-firefox.mjs [--channel unlisted|listed]
 //     [--source <zip>] [--no-source] [--license <spdx>]
 //     [--category <slug> ...] [--amo-metadata <json>]
 //
-// Reads dist/firefox/ (run `npm run build -- --target=firefox` first; the
-// `sign:firefox` npm script does this for you) and uploads it to AMO.
-//
-//   --channel unlisted  (default)  Self-distribution: AMO signs the add-on and
-//                                   returns the signed .xpi, copied to
-//                                   dist/vibex-firefox.xpi. You host it yourself
-//                                   and users install the file directly.
-//   --channel listed               Submit to the public AMO store for review.
-//                                   Mozilla hosts and distributes it; no signed
-//                                   file is returned here.
-//
-// For the listed channel, Mozilla needs the source for its reviewers because the
-// build is bundled/minified. By default this uploads an archive of the committed
-// source (HEAD) built with `git archive`; override it with --source <zip> or skip
-// it with --no-source (e.g. to attach the source through the AMO web UI instead).
-// A listed add-on also needs a license and 1-3 category slugs: by default the
-// package.json license is sent as the SPDX slug and a sensible category set is
-// used. Override with --license <slug> and --category <slug> (repeatable), or
-// pass a full metadata file with --amo-metadata <json> (AMO submission format).
-//
-// Credentials come from the environment, or a .env file in the project root
-// (generate them at https://addons.mozilla.org/developers/addon/api/key/):
-//   AMO_JWT_ISSUER / AMO_JWT_SECRET   (or WEB_EXT_API_KEY / WEB_EXT_API_SECRET)
+// Credentials: AMO_JWT_ISSUER / AMO_JWT_SECRET (or WEB_EXT_API_KEY /
+// WEB_EXT_API_SECRET), from the environment or .env.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -43,10 +23,8 @@ const METADATA_FILE = "dist/amo-metadata.json";
 // list at https://mozilla.github.io/addons-server/topics/api/categories.html .
 const DEFAULT_CATEGORIES = ["social-communication", "appearance"];
 
-// Load .env from the project root if present; real env vars (e.g. in CI) win.
+// Real environment variables take precedence over .env.
 try { process.loadEnvFile(); } catch { /* no .env: use the environment as-is */ }
-
-/* -------------------------------- arguments -------------------------------- */
 
 const args = process.argv.slice(2);
 let channel = "unlisted";
@@ -75,8 +53,6 @@ if (channel !== "unlisted" && channel !== "listed") {
     process.exit(2);
 }
 
-/* ------------------------------- credentials ------------------------------- */
-
 const apiKey = process.env.AMO_JWT_ISSUER || process.env.WEB_EXT_API_KEY;
 const apiSecret = process.env.AMO_JWT_SECRET || process.env.WEB_EXT_API_SECRET;
 if (!apiKey || !apiSecret) {
@@ -93,10 +69,8 @@ if (!existsSync(path.join(SOURCE_DIR, "manifest.json"))) {
     process.exit(1);
 }
 
-/* ------------------------------ source archive ----------------------------- */
-
-// Reviewers rebuild from this and diff against the signed xpi, so it must be the
-// source the build came from. We archive HEAD; warn if the tree has drifted.
+// Reviewers rebuild from this and compare with the signed xpi, so warn if the
+// working tree differs from HEAD.
 function buildSourceArchive() {
     mkdirSync(ARTIFACTS_DIR, { recursive: true });
     let dirty = "";
@@ -131,10 +105,7 @@ if (channel === "listed" && includeSource) {
     console.warn("--source is only used on the listed channel; ignoring it.");
 }
 
-/* ---------------------------- listing metadata ----------------------------- */
-
-// AMO rejects a listed version without a license. Send one (an SPDX slug such as
-// MIT, Apache-2.0, GPL-3.0-or-later); the rest of the listing is filled on AMO.
+// AMO rejects a listed version without a license (an SPDX slug).
 let amoMetadata;
 if (channel === "listed") {
     if (metadataFile) {
@@ -160,8 +131,6 @@ if (channel === "listed") {
 } else if (metadataFile || license || categories.length) {
     console.warn("--license / --category / --amo-metadata only apply to the listed channel; ignoring them.");
 }
-
-/* ---------------------------------- sign ----------------------------------- */
 
 // web-ext's package.json isn't exported, but it sits next to its resolved entry.
 const webextPkg = path.join(path.dirname(createRequire(import.meta.url).resolve("web-ext")), "package.json");

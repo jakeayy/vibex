@@ -1,12 +1,9 @@
-// Request interception for XHR, fetch and sendBeacon. X's API layer uses XHR
-// (falling back to fetch), and its telemetry uses all three, so hooking these
-// covers every request regardless of which internal client issued it.
+// Hooks XHR, fetch and sendBeacon, which together cover every request X makes.
 //
-// Interceptors see each outgoing request and may rewrite its URL/body or
-// block it. A blocked request gets an empty 200 locally, so callers treat it
-// as delivered and don't retry. For XHR an interceptor runs twice (at open
-// with `body: undefined`, then at send with the body), so it must be
-// idempotent.
+// Interceptors may rewrite a request's URL or body, or block it. A blocked
+// request gets an empty 200 locally, so X doesn't retry. For XHR an
+// interceptor runs twice (at open with `body: undefined`, then at send), so it
+// must be idempotent.
 
 export interface InterceptedRequest {
     url: URL;
@@ -36,7 +33,7 @@ export function addInterceptor(fn: Interceptor) {
     return () => { interceptors.delete(fn); };
 }
 
-/** Observe every completed XHR/fetch response without changing it. */
+/** Observes every completed XHR and fetch response, read-only. */
 export function addResponseObserver(fn: ResponseObserver) {
     install();
     observers.add(fn);
@@ -90,7 +87,6 @@ function install() {
     if (installed) return;
     installed = true;
 
-    /* ---------------------------------- XHR --------------------------------- */
     const XHR = XMLHttpRequest.prototype;
     const origOpen = XHR.open;
     const origSend = XHR.send;
@@ -136,7 +132,6 @@ function install() {
         return origSend.call(this, run({ url: m.url, method: m.method, body }).body as any);
     };
 
-    /* --------------------------------- fetch -------------------------------- */
     const origFetch = window.fetch;
     const observe = (url: URL, p: Promise<Response>) => {
         if (!observers.size) return p;
@@ -160,7 +155,6 @@ function install() {
         return observe(out.url, origFetch.call(this, isReq ? new Request(out.url, input) : out.url, { ...init, body: out.body as BodyInit }));
     };
 
-    /* ------------------------------- sendBeacon ------------------------------ */
     const origBeacon = navigator.sendBeacon?.bind(navigator);
     if (origBeacon) {
         navigator.sendBeacon = (target: string | URL, data?: BodyInit | null) => {
@@ -190,8 +184,6 @@ function fakeXhrSuccess(xhr: XMLHttpRequest, body = "") {
         }
     });
 }
-
-/* --------------------------------- helpers -------------------------------- */
 
 /** Content type of a fake response: X's new app rejects GraphQL answers that aren't labelled JSON. */
 function contentType(body = "") {

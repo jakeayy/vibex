@@ -8,10 +8,8 @@ const NAME = "SponsorBegone";
 const setting = (key: string) => !!getPluginSetting(NAME, key);
 
 /**
- * X's telemetry endpoints (API paths, without the `/i/api` prefix), as used
- * by its scribe client, error/perf loggers, span tracer and ad-impression
- * logger. Several hide behind "graphql/" or "flow/" names; X's own
- * telemetry list (failure-rate tracking) uses the same set.
+ * X's telemetry endpoints, without the `/i/api` prefix. Some hide behind
+ * "graphql/" or "flow/" names; X's own telemetry list uses the same set.
  */
 const TRACKING = /^\/1\.1\/(?:jot\/|graphql\/(?:viewer_context|user_flow|app_context|error_log|ces\/p2)|flow\/(?:timeline|viewer)|promoted_content\/log)/;
 
@@ -98,8 +96,7 @@ export default definePlugin({
     },
     patches: [
         {
-            // X's timeline entry pipeline (also applies ad spacing): every
-            // entry and module item of every timeline passes through this
+            // Every timeline entry and module item passes through this
             // callback. Returning null drops it before it reaches the store.
             find: "shouldCountTowardsAdSpacing",
             replacement: {
@@ -119,8 +116,7 @@ export default definePlugin({
     },
 
     start({ onStop }) {
-        // Starts at document-start (startEarly) so X's very first requests
-        // already go through the interceptor.
+        // startEarly, so X's first requests already go through the interceptor.
         onStop(addInterceptor(interceptor));
         // X's new app: ads come in GraphQL timelines; drop them from every one.
         onStop(addPayloadHandler((data, _operation, info) => {

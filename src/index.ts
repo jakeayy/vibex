@@ -19,11 +19,9 @@ if (window.top !== window) {
 } else {
     window.VibeX = VibeX;
 
-    // Order matters: patches are registered by plugins before the webpack hook
-    // goes in, and the hooks must be installed before X's bundles execute.
-    // X serves two apps: the new one (x-web, hooked at runtime) on most pages
-    // and the legacy webpack app on the rest; both sets of hooks go in, and
-    // only the matching one ever fires.
+    // Order matters: plugins register their patches before the webpack hook
+    // goes in, and all hooks must be in before X's bundles run. Both apps'
+    // hooks are installed; only the one serving the page fires.
     builtinPlugins.forEach(registerPlugin);
     initWebpack();
     initXWeb();

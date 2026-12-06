@@ -6,19 +6,13 @@ import { definePlugin } from "./types";
 const NAME = "TwitterFixes";
 const setting = (key: string) => isEnabled(NAME) && !!getPluginSetting(NAME, key);
 
-/*
- * Fixes for X's own code.
- *
- * Performance: optimizations X has already written but ships turned off,
- * behind feature switches. Turning the switch on runs X's own code path.
- */
+// Optimizations X wrote but ships switched off.
 const SWITCHES: Record<string, string> = {
-    // Timeline: sets pointer-events:none on the list while scrolling (back
-    // 150 ms after), so hover styles aren't recalculated mid-scroll.
+    // pointer-events:none on the timeline while scrolling, so hover styles
+    // aren't recalculated.
     scrollPointerEvents: "timeline_scroll_pointer_events_optimization",
-    // Videos: each one listens to scroll and measures its position (a forced
-    // layout) on every frame. This drops the listener while the video is off
-    // screen and re-adds it through an IntersectionObserver.
+    // Off-screen videos stop measuring their position (a forced layout) on
+    // every scroll frame.
     offscreenVideoListeners: "responsive_web_offscreen_video_scroller_removal_enabled",
 };
 
@@ -31,18 +25,14 @@ addSwitchResolver((name, result) => {
 });
 
 /*
- * Profiles: X's own forms keep these fields to one short line, but its API
- * accepts anything, so crafted profiles carry text with hundreds of thousands
- * of line breaks (a location spanning the screen, or a website "URL" that
- * renders millions of pixels tall and freezes the page).
+ * X's forms keep these profile fields to one line, but its API accepts
+ * anything. Crafted profiles use hundreds of thousands of line breaks to make
+ * a field millions of pixels tall and freeze the page.
  */
 const MAX_PROFILE_TEXT = 120;
 
-/**
- * X's new app shows the location and website in the profile header's info
- * row (each item an icon plus text). It already folds line breaks into
- * spaces; this keeps each item to one line, cut with an ellipsis.
- */
+// Keeps the new app's profile location and website to one line. It already
+// folds line breaks.
 const PROFILE_CSS = css`
 main div:has(> svg[data-icon="icon-location-pin"]) > :not(svg),
 main div:has(> svg[data-icon="icon-link"]) > :not(svg) {

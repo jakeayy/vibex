@@ -6,12 +6,9 @@ import { definePlugin, type CustomSettingApi } from "./types";
 
 const NAME = "Themes";
 
-/* ------------------------------- applying ------------------------------- */
-
 /**
- * Keeps X in one colour scheme while a theme needs it. X sets `data-theme`
- * on <html> from the user's display settings (and again when they change
- * it); this puts it back each time, and restores X's latest choice at the end.
+ * Holds X's `data-theme` on <html> while a theme needs it, and restores X's
+ * latest choice at the end.
  */
 function forceColorScheme(root: HTMLElement, scheme: "light" | "dark") {
     let xChoice = root.getAttribute("data-theme");
@@ -32,16 +29,12 @@ function forceColorScheme(root: HTMLElement, scheme: "light" | "dark") {
 }
 
 /**
- * X's chat is an app of its own, rendered into an open shadow root with its
- * own copy of X's colour tokens and its own `data-theme`; page stylesheets
- * don't reach it. This adds the theme's CSS to every open shadow root
- * (those there now, and new ones as X attaches them) as an adopted
- * stylesheet.
+ * Adds the theme's CSS to every open shadow root, current and future, as an
+ * adopted stylesheet. X's chat lives in one, out of reach of page styles.
  *
- * Only the stylesheet: the chat keeps its own `data-theme` (it puts it back
- * when changed, and fighting it locks up the page). Themes override X's
- * tokens on any `[data-theme]` with !important, so the colours follow the
- * theme either way.
+ * The chat's own `data-theme` is left alone: it puts it back when changed,
+ * and fighting it locks up the page. Themes' `[data-theme]` rules with
+ * !important cover it anyway.
  */
 function themeShadowRoots(css: string) {
     const sheet = new CSSStyleSheet();
@@ -89,9 +82,8 @@ function themeShadowRoots(css: string) {
 }
 
 /**
- * Runs `fn` with <html> as soon as the parser inserts it. At document-start
- * there's no <html> yet; it arrives with its attributes (data-app-version)
- * before anything is painted. Returns a cancel function.
+ * Runs `fn` with <html> as soon as the parser inserts it, with its attributes
+ * and before anything is painted. Returns a cancel function.
  */
 function withRoot(fn: (root: HTMLElement) => void) {
     if (document.documentElement) {
@@ -106,8 +98,6 @@ function withRoot(fn: (root: HTMLElement) => void) {
     mo.observe(document, { childList: true });
     return () => mo.disconnect();
 }
-
-/* ---------------------------------- UI ---------------------------------- */
 
 const CHECK = "M9.2 17.6 4.4 12.8l1.4-1.4 3.4 3.4 9-9 1.4 1.4z";
 
@@ -171,8 +161,6 @@ export function CustomCssEditor({ value, set }: CustomSettingApi<string>) {
 export function enableThemes() {
     if (!isEnabled(NAME)) setPluginEnabled(NAME, true);
 }
-
-/* -------------------------------- plugin -------------------------------- */
 
 export default definePlugin({
     name: NAME,

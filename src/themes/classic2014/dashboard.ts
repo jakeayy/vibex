@@ -1,15 +1,10 @@
-// The parts of Twitter's 2014 layout that X has no element for, built as
-// VibeX's own DOM next to X's page (never inside React's tree):
+// Parts of the 2014 layout X has no element for, built outside React's tree:
+// the profile card in the left column (all pages but profiles) and the
+// profile header with its stats bar.
 //
-//  - the dashboard profile card at the top of the left column, on every page
-//    but profiles: banner, avatar, name, and TWEETS / FOLLOWING / FOLLOWERS;
-//  - the profile canopy: the full-width header photo and the stats bar under
-//    it (TWEETS, FOLLOWING, FOLLOWERS, FAVORITES, LISTS) with the avatar.
-//
-// Both fail open: they are shown, and X's own elements they replace hidden
-// (by layout.ts, keyed on attributes set here), only once the data is in.
-// The data comes from X's own REST client: account/verify_credentials for
-// the viewer, users/show for a profile.
+// Both fail open: X's elements are hidden (by layout.ts, keyed on attributes
+// set here) only once the data is in. Data comes from X's REST client:
+// account/verify_credentials for the viewer, users/show for a profile.
 import { afterHydration, navigateXWeb, xweb } from "../../xweb";
 import { xRequest } from "../../xweb/api";
 import { onRouteChange } from "../../utils/router";
@@ -41,8 +36,6 @@ interface User {
     listed_count: number;
 }
 
-/* --------------------------------- data --------------------------------- */
-
 const users = new Map<string, Promise<User | null>>();
 let viewer: Promise<User | null> | undefined;
 
@@ -71,8 +64,6 @@ function getUser(screenName: string) {
     }
     return p;
 }
-
-/* ---------------------------------- DOM --------------------------------- */
 
 type Child = Node | string | null | undefined | false;
 
@@ -147,8 +138,6 @@ function canopy(u: User, path: string) {
                     tab(`${home}/lists`, "Lists", u.listed_count, "Lists")))));
 }
 
-/* -------------------------------- updating ------------------------------- */
-
 function pageKind(): { kind: "profile" | "full" | "page"; username?: string } {
     const matches: any[] = xweb.router?.state.matches ?? [];
     const ids = matches.map(m => String(m.routeId));
@@ -181,8 +170,7 @@ export function startLayout() {
         if (!host.isConnected) document.body.append(host);
 
         const path = location.pathname.replace(/\/$/, "");
-        // Only for the profile the URL shows: the router's matches and the
-        // URL could disagree for a moment mid-navigation.
+        // Mid-navigation, the router's matches and the URL can briefly disagree.
         if (kind === "profile" && username && path.split("/")[1]?.toLowerCase() === username.toLowerCase()) {
             if (canopyFor !== path) {
                 const u = await getUser(username);

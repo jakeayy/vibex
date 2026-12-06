@@ -105,7 +105,7 @@ export function setPluginEnabled(name: string, enabled: boolean): boolean {
     saveSettings();
     if (enabled) startPlugin(name);
     else stopPlugin(name);
-    // Switch resolvers read plugin state; X's new app re-renders what it built from switches.
+    // Switch resolvers read plugin state, so X's new app re-renders what depends on switches.
     refreshSwitches();
     return !!rt.def.patches?.length && rt.patchesApplied !== enabled;
 }
@@ -116,7 +116,6 @@ export function setPluginSetting(name: string, key: string, value: unknown) {
     state(rt.def)[key] = value;
     if (rt.def.settings?.[key]?.restartNeeded) rt.settingsNeedReload = true;
     saveSettings();
-    // Simple, predictable semantics: a running plugin restarts to pick up new settings.
     if (rt.running && !rt.def.settings?.[key]?.restartNeeded) {
         stopPlugin(name);
         startPlugin(name);

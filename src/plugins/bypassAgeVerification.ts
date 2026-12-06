@@ -7,15 +7,10 @@ import { definePlugin } from "./types";
 const NAME = "BypassAgeVerification";
 
 /*
- * X still sends age-restricted posts in full, media included; it only marks
- * them with mediaVisibilityResults.blurred_image_interstitial.interstitial_action
- * = "AgeVerificationPrompt". Every place that hides such media and opens the
- * age verification prompt also checks this switch. With it off, X treats the
- * post like any other sensitive post: blurred with a "Show" button, or shown
- * directly if "Display media that may contain sensitive content" is on.
- *
- * Nothing is sent to X: no verification status is claimed, the page just
- * renders what it already received.
+ * X sends age-restricted posts in full and only marks them with
+ * interstitial_action = "AgeVerificationPrompt". Every place that acts on the
+ * mark also checks this switch. With it off, X treats the post like other
+ * sensitive media. Nothing is sent to X.
  */
 const AGE_ASSURANCE_SWITCH = "rweb_age_assurance_flow_enabled";
 
@@ -26,11 +21,9 @@ addSwitchResolver((name, result) => {
 });
 
 /*
- * X's new app has no such switch: it decides from the data alone. A post's
- * media_visibility_results.blurred_image_interstitial with an
- * interstitial_action is hidden behind the age verification message; one
- * without is shown blurred, behind "Show", like other sensitive media. So
- * the action is cleared from X's data before it renders it.
+ * X's new app has no switch for this and decides from the data: an
+ * interstitial_action hides the media behind the age prompt; without one it's
+ * blurred behind "Show". So the action is cleared before X renders the post.
  */
 const AGE_GATE = "AgeVerificationPrompt";
 

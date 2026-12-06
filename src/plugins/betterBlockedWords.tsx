@@ -24,8 +24,6 @@ interface Rule {
     action: Action;
 }
 
-/* ------------------------------ X's muted words ----------------------------- */
-
 interface MutedKeyword {
     keyword: string;
     valid_until?: string | null;
@@ -89,8 +87,6 @@ async function refreshNativeWordsXWeb() {
     }
 }
 
-/* ---------------------------------- rules ----------------------------------- */
-
 interface Matcher {
     re: RegExp;
     label: string;
@@ -150,8 +146,6 @@ function matchers(): Matcher[] {
     return (compiled = out);
 }
 
-/* ---------------------------------- posts ----------------------------------- */
-
 interface Post {
     id: string;
     text: string;
@@ -207,10 +201,9 @@ function scan(node: unknown, depth = 0) {
 }
 
 /*
- * X also shows posts it never fetched in this page load: the home timeline is
- * restored from X's saved copy of the last session. Those only exist in X's
- * Redux entities, so posts are looked up there too. The pipeline runs inside
- * a reducer, where getState() throws, so the last state seen is kept.
+ * The home timeline is restored from X's saved session, so some posts exist
+ * only in X's Redux entities and are looked up there too. The pipeline runs
+ * inside a reducer, where getState() throws, so the last state seen is kept.
  */
 let lastState: any;
 let subscribed = false;
@@ -277,8 +270,6 @@ function check(post: Post, self = viewerId()): Hit | undefined {
     }
 }
 
-/* ------------------------------ blocking queue ------------------------------ */
-
 const BLOCK_INTERVAL = 3000;
 /** Safety cap per page load, so a broad rule can't mass-block accounts. */
 const MAX_BLOCKS_PER_LOAD = 50;
@@ -310,10 +301,8 @@ let users: any;
 const userRecordId = (id: string) => btoa(`User:${id}`);
 
 /**
- * Blocks in X's new app: the request X's own Block button sends, through
- * X's API client, then the same store update X makes, so its UI shows the
- * account as blocked. False if the account turned out to be followed or
- * already blocked.
+ * Blocks in X's new app with the same request and store update as X's Block
+ * button. False if the account is followed or already blocked.
  */
 async function blockXWeb(id: string) {
     const user = readRecord(userRecordId(id), 2);
@@ -370,8 +359,6 @@ async function drainQueue() {
     notifyStats();
     timer = setTimeout(drainQueue, BLOCK_INTERVAL);
 }
-
-/* ---------------------------------- stats ----------------------------------- */
 
 interface Stats {
     postsHidden: number;
@@ -452,8 +439,6 @@ function StatsPanel() {
     </>;
 }
 
-/* ------------------------------- rules editor ------------------------------- */
-
 const ACTIONS: { label: string; value: Action }[] = [
     { label: "Hide posts", value: "hide" },
     { label: "Block the author", value: "block" },
@@ -517,7 +502,6 @@ function RuleList({ value, set }: CustomSettingApi<Rule[]>) {
     </>;
 }
 
-/** Hides (and maybe blocks) a post if any rule matches; returns whether to drop it. */
 /** Posts the pipeline saw before their text was known; rechecked after X's update. */
 const pending = new Set<string>();
 let recheckQueued = false;
@@ -547,9 +531,9 @@ const tweetIds = (entries: any[]): string[] => entries.flatMap(e =>
             : []).filter(Boolean);
 
 /**
- * Second pass for posts whose text wasn't known yet: X restores the home
- * timeline together with its posts in one update, so they can only be read
- * once it's done. Matches are removed with X's own REMOVE_TWEETS action.
+ * Rechecks posts whose text wasn't known during the pipeline: X restores the
+ * home timeline and its posts in one update. Matches are removed with X's
+ * REMOVE_TWEETS action.
  */
 function recheck() {
     recheckQueued = false;
@@ -577,12 +561,9 @@ function recheck() {
 }
 
 /**
- * Removes matching posts from a batch of timeline entries (top-level posts
- * and posts inside modules such as reply threads).
- *
- * If that would leave a batch that had posts with none at all, the batch is
- * returned unfiltered: X treats an empty batch as "load more" and keeps
- * fetching, which could loop through requests.
+ * Removes matching posts from a batch of timeline entries, including posts
+ * inside modules. A batch that would be left empty is returned unfiltered: X
+ * reads an empty batch as "load more" and would loop.
  */
 function filterEntries(entries: any[]) {
     if (!Array.isArray(entries) || !isEnabled(NAME)) return entries;
@@ -621,8 +602,6 @@ function filterEntries(entries: any[]) {
     return out;
 }
 
-/* ------------------------------ X's new app ------------------------------ */
-
 const fromXWeb = (p: XWebPost): Post => ({
     id: p.id,
     text: p.text,
@@ -650,8 +629,6 @@ function filterPayload(data: unknown, variables: Record<string, unknown>, ssr: b
         if (h) apply(...h);
     }
 }
-
-/* ---------------------------------- plugin ---------------------------------- */
 
 export default definePlugin({
     name: NAME,
@@ -721,8 +698,7 @@ export default definePlugin({
     },
 
     start(this: { ingest(json: unknown): void }, { onStop }) {
-        // Starts at document-start, so the observer sees X's very first API
-        // responses, before they reach the timeline pipeline.
+        // startEarly, so the observer sees X's first API responses.
         onStop(addResponseObserver(res => {
             if (res.status !== 200) return;
             const path = res.url.pathname;

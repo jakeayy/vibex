@@ -1,10 +1,7 @@
-// X's REST API (api.x.com/1.1/...) in x-web, through X's own client.
-//
-// X's new app sends REST requests with one helper, `request(path, options)`:
-// it adds the session's credentials, the CSRF token and the per-request
-// signature X's API requires (without it, protected endpoints answer 404).
-// VibeX calls that helper, found in X's modules (see modules.ts), so its
-// requests are exactly the ones X's own buttons send.
+// X's REST API (api.x.com/1.1/...) through X's own request helper, found in
+// its modules (see modules.ts). The helper adds credentials, the CSRF token
+// and the per-request signature; without the signature, protected endpoints
+// answer 404. VibeX's requests are the same ones X's own buttons send.
 import { lazyXExport } from "./modules";
 
 /** X's request helper: `async (path, { method, headers, body, schema }) => Response`. */

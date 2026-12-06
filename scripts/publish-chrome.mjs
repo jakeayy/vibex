@@ -1,30 +1,15 @@
-// Uploads the built Chrome extension to the Chrome Web Store, and optionally
-// submits it for review, through the Web Store API v2.
+// Uploads dist/vibex-chrome.zip to the Chrome Web Store as a draft, or with
+// --publish also submits it for review. Setup and credentials: README, "Chrome".
 //
 //   node scripts/publish-chrome.mjs [--publish]
-//
-// Uploads dist/vibex-chrome.zip (run `npm run build -- --target=chrome` first;
-// the `publish:chrome` npm script does this for you). Without --publish it only
-// uploads the new version as a draft; with --publish it also submits it for
-// review (it goes live once Chrome approves it, with the item's current
-// visibility). The manifest version must be higher than the store's current one.
-//
-// Credentials come from the environment or a .env file in the project root. Set
-// up a Google Cloud OAuth client (type "Web application") with the Chrome Web
-// Store API enabled, then get a refresh token for the scope
-// https://www.googleapis.com/auth/chromewebstore . See README "Publishing for
-// Chrome". Required:
-//   CHROME_CLIENT_ID / CHROME_CLIENT_SECRET / CHROME_REFRESH_TOKEN
-//   CHROME_PUBLISHER_ID   (Dashboard → Publisher → Settings)
-//   CHROME_EXTENSION_ID   (the item's id, from its dashboard/store URL)
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 
 const ZIP = "dist/vibex-chrome.zip";
 const API = "https://chromewebstore.googleapis.com";
 
-// Load .env from the project root if present; real env vars (e.g. in CI) win.
-try { process.loadEnvFile(); } catch { /* no .env: use the environment as-is */ }
+// Real environment variables take precedence over .env.
+try { process.loadEnvFile(); } catch { /* no .env */ }
 
 const publish = process.argv.slice(2).includes("--publish");
 const unknown = process.argv.slice(2).filter(a => a !== "--publish");

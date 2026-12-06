@@ -1,8 +1,6 @@
-// Reading posts and filtering timelines in GraphQL payloads.
-//
-// readPost understands both of X's schemas: the legacy app's (text and
-// mentions under `legacy`) and x-web's (`details.full_text`,
-// `mention_entities`, `legacy.retweeted_status_results`, ...).
+// Reads posts and filters timelines in GraphQL payloads. readPost handles
+// both the legacy schema (`legacy.*`) and x-web's (`details.full_text`,
+// `mention_entities`, ...).
 import { afterHydration } from ".";
 import { recordIDs, updateStore, type PayloadInfo } from "./relay";
 
@@ -70,8 +68,6 @@ export function forEachTweetResult(node: unknown, fn: (result: any) => void, dep
     for (const k in o) forEachTweetResult(o[k], fn, depth + 1);
 }
 
-/* --------------------------------- timelines -------------------------------- */
-
 /** Decides about one timeline item from its content (TimelineTweet, TimelineUser, TimelineTrend, ...). */
 export type ItemFilter = (content: any) => boolean;
 
@@ -79,12 +75,11 @@ const contentOf = (entry: any) => entry?.content?.content;
 const isPost = (content: any) => !!content?.tweet_results;
 
 /**
- * Filters a batch of entries (or module items). Items in modules are
- * filtered one by one, and a module left without its posts goes too.
+ * Filters a batch of entries or module items. A module left without posts is
+ * removed too.
  *
- * A batch that had posts is never left with none: X treats an empty batch
- * as "nothing loaded" and fetches the next one straight away, which on a
- * timeline full of filtered posts would loop through requests.
+ * A batch with posts is never emptied: X would read it as "nothing loaded"
+ * and fetch the next one at once, looping on a heavily filtered timeline.
  */
 function filterBatch(entries: any[], drop: ItemFilter, removed: any[], removedIds: Set<string>): any[] {
     let hadPosts = false, keptPosts = false;
@@ -131,10 +126,8 @@ function filterBatch(entries: any[], drop: ItemFilter, removed: any[], removedId
 }
 
 /**
- * Removes the items `drop` picks from every timeline in a GraphQL payload
- * (entries added to the timeline and items added to modules). Edits `data`
- * in place and returns the contents removed; their entry IDs go in
- * `removedIds`.
+ * Removes the items `drop` picks from every timeline in a GraphQL payload,
+ * in place. Returns the removed contents; their entry IDs go in `removedIds`.
  */
 function filterPayload(data: unknown, drop: ItemFilter, removedIds: Set<string>): any[] {
     const removed: any[] = [];
@@ -160,12 +153,9 @@ function filterPayload(data: unknown, drop: ItemFilter, removedIds: Set<string>)
 }
 
 /**
- * Removes the items `drop` picks from every timeline in a GraphQL payload
- * and returns the contents removed.
- *
- * A payload streamed with the server-rendered page is left as it is (React
- * must hydrate what the server rendered); its items are taken out of X's
- * timelines in the store once the page has hydrated instead.
+ * Removes the items `drop` picks from every timeline in a GraphQL payload and
+ * returns them. Streamed payloads are left as-is and cleaned from the store
+ * after hydration instead.
  */
 export function filterTimelines(data: unknown, drop: ItemFilter, info?: PayloadInfo): any[] {
     const ids = new Set<string>();

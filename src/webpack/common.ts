@@ -1,6 +1,6 @@
-// Handles to X's own modules (router + settings UI components). Each is
-// located by strings in its source rather than by module id, since ids and
-// minified names change between X deploys. Lookups are lazy and cached.
+// X's router and settings components, found by strings in their source
+// because module ids and minified names change on every deploy. Lookups are
+// lazy and cached.
 import type { ComponentType, ReactNode } from "react";
 import { filters, find, findModuleByCode } from ".";
 import { Logger } from "../utils/logger";
@@ -27,8 +27,6 @@ function componentExport(mod: any): ComponentType<any> | undefined {
     for (const v of Object.values(mod)) if (typeof v === "function" || (typeof v === "object" && v && "$$typeof" in v)) return v as any;
 }
 
-/* ---------------------------------- router ---------------------------------- */
-
 export interface RouterModule {
     Route: ComponentType<any>;
     Switch: ComponentType<any>;
@@ -39,8 +37,6 @@ export interface RouterModule {
 }
 
 export const getRouter = lazyValue<RouterModule>("react-router", () => find(filters.byProps("Route", "Switch", "withRouter", "useHistory")));
-
-/* ---------------------------------- store ---------------------------------- */
 
 export interface ReduxStore {
     getState(): any;
@@ -62,8 +58,6 @@ export function getStore(): ReduxStore | undefined {
     }
     logger.warn("Could not find X's Redux store");
 }
-
-/* ------------------------------- X components ------------------------------- */
 
 export interface SettingsScreenProps {
     location: unknown;

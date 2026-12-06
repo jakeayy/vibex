@@ -10,8 +10,6 @@ import { definePlugin } from "./types";
 const NAME = "NoGrok";
 const setting = (key: string) => isEnabled(NAME) && !!getPluginSetting(NAME, key);
 
-/* ------------------------------- Grok posts -------------------------------- */
-
 // Only account-level signals: a post that merely contains the word "Grok"
 // may well be unrelated to the bot, so it is kept.
 const GROK_ACCOUNT = "grok";
@@ -89,10 +87,9 @@ function exemptRoute() {
 }
 
 /*
- * X's new app shows Grok in a few places that aren't behind switches: the
- * floating Grok window (bottom right), the composer's "Generate image"
- * button and menu item, and Grok buttons and links elsewhere. They all use
- * the Grok logo icon, which is what these rules look for.
+ * Grok UI in the new app that isn't behind switches (floating window,
+ * "Generate image", other buttons and links). All of it uses the Grok logo
+ * icon, which these rules target.
  */
 const GROK_ICON = 'svg:is([data-icon^="icon-logo-grok"], [data-icon="icon-imagine-sparkle"], [data-icon^="icon-grok-bot"])';
 const XWEB_CSS = css`
@@ -104,10 +101,8 @@ nav a[href="/i/grok"],
 `;
 
 /**
- * The composer's media context (x-web): its addMedia/addGif create the
- * attached items. Wrapped so each new item starts with "Block modifications
- * by Grok" on, through X's own updateMediaMetadata (as if the user had
- * switched it on in the media editor); X then sends it with the post.
+ * Wraps the composer's addMedia/addGif (x-web) so each new item starts with
+ * "Block modifications by Grok" on, set through X's updateMediaMetadata.
  */
 const wrappedMedia = new WeakMap<object, object>();
 
@@ -138,10 +133,9 @@ function blockEditsOnAdd(value: any) {
 }
 
 /*
- * Most Grok UI in X is gated behind server-sent feature switches
- * (responsive_web_grok_*, *_imagine_*, xchat_ask_grok_enabled, ...), all read
- * through one FeatureSwitches class. Answering `false` for those switches
- * makes X itself skip rendering the Grok buttons, menus, cards and prompts.
+ * Most Grok UI is behind feature switches (responsive_web_grok_*,
+ * *_imagine_*, xchat_ask_grok_enabled, ...). Answering `false` makes X skip
+ * rendering it.
  */
 const GROK_SWITCH = /grok|imagine/i;
 /** Switches that must keep their value. */
@@ -153,16 +147,13 @@ const KEEP = new Set([
 const INVERTED = /disable|hide|holdback|block/i;
 const TRANSLATION = /translat/i;
 
-// Registered at load (not in start) because X reads switches from its very
-// first render; the resolver checks the plugin's settings itself.
+// Registered at load: X reads switches from its first render.
 addSwitchResolver((name, result) => {
     if (!result || result.value !== true || !setting("hideGrok")) return result;
     if (!GROK_SWITCH.test(name) || KEEP.has(name) || INVERTED.test(name)) return result;
     if (TRANSLATION.test(name) && !setting("hideTranslations")) return result;
     return withValue(result, false);
 });
-
-/* ------------------------------ Grok requests ------------------------------ */
 
 // Background requests X makes for Grok even with its UI hidden: account
 // tokens, subscription status and grok.com checkout sessions.
@@ -214,9 +205,8 @@ export default definePlugin({
     networkRules: { grok: s => !!s.blockGrokRequests },
     patches: [
         {
-            // X's timeline entry pipeline (also used by SponsorBegone): filter the
-            // whole incoming batch up front, so filterBatch can see when nothing
-            // would be left (see its comment).
+            // Filter the whole batch at once, so filterBatch can tell when
+            // nothing would be left.
             find: "shouldCountTowardsAdSpacing",
             replacement: {
                 match: /=>\{let ([\w$]+)=-1,([\w$]+)=null,([\w$]+)=0,([\w$]+)=\[\];return\{entries:([\w$]+)\(([\w$]+),/,
@@ -260,12 +250,9 @@ export default definePlugin({
     },
 
     /**
-     * Removes Grok posts from a batch of timeline entries (top-level posts and
-     * posts inside modules such as reply threads).
-     *
-     * If that would leave a batch that had posts with none at all, the batch is
-     * returned unfiltered: X treats an empty batch as "load more" and keeps
-     * fetching, which on a Grok-heavy timeline would loop through requests.
+     * Removes Grok posts from a batch of timeline entries, including posts
+     * inside modules. A batch that would be left empty is returned unfiltered:
+     * X reads an empty batch as "load more" and would loop.
      */
     filterBatch(entries: any[]) {
         if (!Array.isArray(entries) || exemptRoute()) return entries;
@@ -331,9 +318,8 @@ export default definePlugin({
                 return { block: true, respond: '{"data":{}}' };
             }
         }));
-        // Starts at document-start, so the observer sees X's very first API
-        // responses. It runs before X's own load handler, so posts are
-        // classified by the time they reach the timeline pipeline.
+        // startEarly, so the observer sees X's first API responses and
+        // classifies posts before they reach the timeline pipeline.
         onStop(addResponseObserver(res => {
             if (res.status !== 200 || !res.url.pathname.includes("/graphql/")) return;
             if (!setting("hideGrokPosts") && !setting("hideGrokMentions")) return;

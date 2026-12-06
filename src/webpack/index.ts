@@ -63,9 +63,8 @@ function getNonce() {
 }
 
 /**
- * Evaluates `expr` in the page. x.com's CSP forbids eval/new Function (and
- * reports violations), but allows inline scripts carrying the page's nonce,
- * which every <script> on the page exposes via `.nonce`.
+ * Evaluates `expr` in an inline script with the page's nonce. x.com's CSP
+ * forbids eval and new Function.
  */
 function evaluate(expr: string, tag: string): any {
     const n = getNonce();
@@ -151,7 +150,7 @@ function patchChunk(chunk: Chunk) {
     for (const id of Object.keys(modules)) modules[id] = patchFactory(id, modules[id]);
 }
 
-/** Grab webpack's internal `require` by pushing a fake chunk with a runtime callback. */
+/** Gets webpack's internal `require` by pushing a fake chunk with a runtime callback. */
 function captureRequire(arr: any[]) {
     if (wreq) return;
     arr.push([[Symbol("vibex")], {}, (r: WebpackRequire) => { wreq = r; }]);
@@ -188,8 +187,6 @@ export function initWebpack() {
     (window as any)[CHUNK_KEY] = arr;
     hookArray(arr);
 }
-
-/* ---------------------------------- finders --------------------------------- */
 
 export type Filter = (exports: any) => boolean;
 

@@ -1,13 +1,9 @@
-// Feature switches in x-web. X reads every switch through one FeatureSwitches
-// class (getValue, and getValueWithoutImpression for reads it doesn't log).
-// Its prototype is patched to send each read through VibeX's resolvers
-// (core/featureSwitches), the same ones the legacy app's patch calls.
+// Sends every feature switch read in x-web through VibeX's resolvers
+// (core/featureSwitches) by patching X's FeatureSwitches prototype.
 //
-// Resolvers apply only once React has hydrated the server-rendered page:
-// switches decide what X renders, and the server rendered the page with its
-// own values. Hydrating with different ones makes React throw the page away
-// (and X report it). Once hydration is done, X's own override mechanism
-// re-renders everything that reads switches, now through the resolvers.
+// Resolvers apply only after hydration: the server rendered the page with its
+// own values, and hydrating with different ones makes React discard the page.
+// After that, X's override mechanism re-renders everything that reads switches.
 import { resolve } from "../core/featureSwitches";
 import { Logger } from "../utils/logger";
 import { addElementHook, afterHydration, onInitialData, onRouter, xContext, xweb } from ".";
