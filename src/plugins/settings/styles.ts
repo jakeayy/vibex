@@ -47,6 +47,18 @@ export const styles = css`
     border: 1px solid var(--vx-border-strong); border-radius: 4px; padding: 8px 10px; outline: none;
 }
 .vx-input:focus, .vx-select:focus { border-color: var(--vx-accent); box-shadow: 0 0 0 1px var(--vx-accent); }
+.vx-textarea {
+    min-height: 180px; resize: vertical; white-space: pre; tab-size: 4;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; line-height: 18px;
+}
+.vx-field label[for] { color: var(--vx-muted); font-size: 13px; line-height: 16px; }
+/* Theme picker: a 2x2 grid of the theme's colours, and a check on the current one. */
+.vx-swatches {
+    display: grid; grid-template-columns: repeat(2, 9px); gap: 2px;
+    padding: 2px; border-radius: 4px; border: 1px solid var(--vx-border);
+}
+.vx-swatches span { width: 9px; height: 9px; border-radius: 2px; }
+.vx-check { display: block; width: 20px; height: 20px; fill: var(--vx-accent); }
 .vx-banner {
     margin: 12px 16px; padding: 12px 16px; border-radius: 12px;
     display: flex; align-items: center; justify-content: space-between; gap: 12px;

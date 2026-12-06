@@ -13,6 +13,7 @@ import noUpsells from "./noUpsells";
 import mediaDownloader from "./mediaDownloader";
 import betterBlockedWords from "./betterBlockedWords";
 import bypassAgeVerification from "./bypassAgeVerification";
+import themes from "./themes";
 
 // Add new plugins here.
 export const builtinPlugins: PluginDef<any>[] = [
@@ -29,4 +30,5 @@ export const builtinPlugins: PluginDef<any>[] = [
     mediaDownloader,
     betterBlockedWords,
     bypassAgeVerification,
+    themes,
 ];
