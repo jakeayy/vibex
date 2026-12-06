@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-VibeX is a client mod for X (Twitter) web, in the spirit of Vencord. One TypeScript source tree (`src/`) is built into a userscript and into Manifest V3 extensions for Chrome and Firefox. `README.md` is the detailed reference: plugin behaviour, the plugin API, publishing. Read it before larger changes.
+VibeX is a client mod for X (Twitter) web, in the spirit of Vencord. One TypeScript source tree (`src/`) is built into a userscript and into Manifest V3 extensions for Chrome and Firefox. `README.md` is the detailed reference: plugin behaviour, the plugin and theme APIs, publishing. Read it before larger changes.
 
 ## Commands
 
@@ -35,6 +35,8 @@ Most plugins handle both apps: webpack patches for the legacy app, and element h
 - `networkRules`, which turns on `declarativeNetRequest` rulesets in `src/extension/rules/<id>.json` (extension builds only). Keep an in-page interceptor as well, so the userscript blocks the same requests.
 
 **Styles.** Write CSS as `css` tagged templates (`utils/css.ts`). `build.mjs` minifies each one with Lightning CSS in the extension builds and drops the tag. A template with an interpolation inside a quoted CSS string is left unminified. Invalid CSS fails the build.
+
+**Themes** (`src/themes/`, applied by `plugins/themes.tsx`). They work on x-web only. Define one with `defineTheme` and register it in `themes/index.ts`. Themes override X's `--x-*` CSS variables on `:root, :root[data-theme], [data-theme]` with `!important`. Their CSS is also added to open shadow roots (X's chat). Elements a theme adds must stay outside React's tree, wait for `afterHydration()`, and be removed in the cleanup that `start()` returns, because themes switch live. `classic2014/` is the built-in example.
 
 **Extension-only code** (`src/extension/`). `bridge.ts` is an isolated-world content script that relays `window.postMessage` traffic (`protocol.ts`) between the page and `background.ts`, which turns rulesets on and off and handles the toolbar button. `core/extensionBridge.ts` is the page side. The build-time constant `VIBEX_TARGET` (`"userscript" | "chrome" | "firefox"`, declared in `globals.d.ts`) gates code by target.
 
