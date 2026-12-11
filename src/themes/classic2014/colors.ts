@@ -1,21 +1,12 @@
 import { css } from "../../utils/css";
 
-// Twitter's web look from 2014, with colours, fonts and sizes taken from
-// its stylesheets of October 2014 (twitter_core.bundle.css via the Wayback
-// Machine): a light grey-blue page with white columns, Helvetica Neue at
-// 14px, #292F33 text, #8899A6 secondary text, #E1E8ED borders, #0084B4
-// links, #55ACEE buttons, square avatars, a gold Favorite star and green
-// Retweets.
+// Colours, fonts and sizes from Twitter's October 2014 stylesheets
+// (twitter_core.bundle.css, via the Wayback Machine). Dark mode uses the
+// palette of Twitter's later night mode, since 2014 had none.
 //
-// Twitter had no dark mode in 2014. In X's dark mode the theme uses the
-// palette of the night mode Twitter added later (2016-2019: deep blue-grey
-// #15202B columns on #10171E, #38444D borders), with 2014's blues, star and
-// layout on top.
-//
-// The palette is a set of --vx14-* variables, per colour scheme, and X's
-// own tokens point at them. They're set on every [data-theme], so X's
-// menus, dialogs and photo viewer (which carry their own data-theme) get
-// the matching palette.
+// The palette is a set of --vx14-* variables per colour scheme, and X's
+// tokens point at them. They're set on every [data-theme], so menus, dialogs
+// and the photo viewer, which carry their own data-theme, match.
 
 export const PAGE = "#f5f8fa";
 export const BLUE = "#55acee";

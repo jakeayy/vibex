@@ -1,9 +1,6 @@
-// Adds VibeX's own pages to x-web's router. Routes are built with X's own
-// TanStack Route class (taken from an existing route) and attached to the
-// root, so they render in X's app shell like any page of its own.
-//
-// These routes only exist in the browser: a hard reload of such a URL goes
-// to X's server, which doesn't know it and serves the legacy app instead.
+// Adds VibeX's pages to x-web's router, using X's own TanStack Route class so
+// they render in X's app shell. The routes exist only in the browser: a hard
+// reload goes to X's server, which serves the legacy app instead.
 import type { ComponentType } from "@vibex/react";
 import { useSyncExternalStore } from "@vibex/react";
 import { Logger } from "../utils/logger";

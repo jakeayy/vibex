@@ -1,13 +1,11 @@
-// GraphQL data in x-web. Every response X receives, whether fetched by the
-// page or streamed in with the server-rendered HTML, is normalized into
-// X's Relay store through one function on the Relay environment. Handlers
-// registered here see (and may edit) each response's `data` right before
-// that, so whatever they remove never reaches X's components.
+// Every GraphQL response in x-web goes into X's Relay store through one
+// function on the Relay environment. Handlers registered here can edit each
+// response's `data` just before, so what they remove never reaches X's
+// components.
 //
-// Except for streamed responses (`info.ssr`): X's server already rendered
-// that data into the page, and React must hydrate it unchanged. Handlers
-// leave those alone and fix the store afterwards (see afterHydration and
-// timeline.ts).
+// Streamed responses (`info.ssr`) are already rendered into the page and must
+// hydrate unchanged. Handlers leave them alone and fix the store afterwards
+// (see afterHydration and timeline.ts).
 import { Logger } from "../utils/logger";
 import { addInterceptor } from "../utils/network";
 import { isHydrated, onRouter, xContext, xweb } from ".";
@@ -74,8 +72,6 @@ export function initRelay() {
         }
     });
 }
-
-/* ---------------------------------- the store --------------------------------- */
 
 /** Applies `updater` to X's Relay store as a local update (components re-render). */
 export function updateStore(updater: (store: any) => void) {

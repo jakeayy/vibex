@@ -27,8 +27,6 @@ const USERSCRIPT_URL = "https://github.com/jakeayy/vibex/releases/download/night
 // Chrome needs raster icons (MV3 ignores SVG); Firefox uses the SVG directly.
 const CHROME_ICON_SIZES = [16, 32, 48, 128];
 
-/* --------------------------------- CSS minify -------------------------------- */
-
 // Browsers VibeX supports; lets Lightning CSS use modern syntax.
 const CSS_TARGETS = { chrome: 111 << 16, firefox: 128 << 16, safari: 16 << 16 };
 
@@ -127,8 +125,6 @@ function minifyCssPlugin({ report }) {
         },
     };
 }
-
-/* ---------------------------------- targets ---------------------------------- */
 
 const userscriptHeader = `// ==UserScript==
 // @name         VibeX
@@ -256,8 +252,6 @@ function extension(browser) {
     ];
 }
 
-/* ------------------------------------ zip ------------------------------------ */
-
 /** Minimal zip writer (deflate), for store uploads. */
 function zipDir(dir, outFile) {
     const files = [];
@@ -304,8 +298,6 @@ function zipDir(dir, outFile) {
     end.writeUInt32LE(offset, 16);
     writeFileSync(outFile, Buffer.concat([...local, cd, end]));
 }
-
-/* ----------------------------------- build ----------------------------------- */
 
 mkdirSync("dist", { recursive: true });
 const chosen = Object.keys(targets).filter(t => !only || only.includes(t));

@@ -14,8 +14,6 @@ const SETTINGS_TAB = "AppTabBar_Settings_Link";
 
 const setting = <T,>(key: string) => getPluginSetting(NAME, key) as T;
 
-/* ------------------------------- left sidebar ------------------------------- */
-
 /** A tab descriptor from X's nav module (the array it renders the sidebar from). */
 interface NavItem {
     label?: ReactNode;
@@ -72,11 +70,8 @@ function NavFilter({ items, render }: { items: NavItem[]; render(items: NavItem[
     return <>{render(processNav(items))}</>;
 }
 
-/* ------------------------------ X's new app ------------------------------ */
-
-// X's new app renders the sidebar on its server, so it's changed with CSS
-// (by link target) rather than in React, which must hydrate it unchanged.
-// Its items are keyed `xweb:<path>`, separately from the legacy app's.
+// X's new app renders the sidebar on the server, so it's changed with CSS by
+// link target; React must hydrate it unchanged. Items are keyed `xweb:<path>`.
 
 /** The left sidebar's list of links (`nav` is labelled "Primary", but translated). */
 const XWEB_NAV = 'nav:has(> a[href="/home"])';
@@ -134,10 +129,9 @@ const GEAR = "m13.46 1.75.3.45c.82 1.24 1.19 1.65 1.55 1.81.32.15.82.17 2.24-.15
 const GEAR_FILL = "M13.75 2.2c.83 1.24 1.2 1.65 1.56 1.81.32.15.82.17 2.24-.15l.54-.13 2.17 2.17-.12.54c-.33 1.43-.3 1.92-.16 2.25.17.36.57.72 1.82 1.55l.45.3v2.92l-.45.3c-1.25.83-1.65 1.2-1.82 1.55-.14.33-.17.82.16 2.25l.12.54-2.17 2.17-.54-.13c-1.42-.32-1.92-.3-2.24-.15-.36.16-.73.57-1.56 1.81l-.3.45h-2.91l-.3-.45c-.83-1.24-1.2-1.65-1.56-1.81-.32-.15-.82-.17-2.24.15l-.54.13-2.17-2.17.12-.54c.33-1.43.3-1.92.16-2.25-.17-.36-.57-.72-1.82-1.55l-.44-.3v-2.92l.44-.3c1.25-.83 1.65-1.2 1.82-1.55.15-.33.17-.82-.16-2.25l-.12-.54L5.9 3.73l.54.13c1.42.32 1.92.3 2.24.15.36-.16.73-.57 1.56-1.81l.3-.45h2.92zM12 8.75a3.25 3.25 0 1 0 0 6.5 3.25 3.25 0 0 0 0-6.5";
 
 /**
- * "Turn More into Settings" in X's new app: a copy of one of X's own sidebar
- * links (so it looks and behaves the same), pointing at /settings, next to
- * the hidden More button. Added only after hydration, outside React's
- * reach; re-added if X re-renders the sidebar without it.
+ * "Turn More into Settings" in the new app: a copy of an X sidebar link
+ * pointing at /settings, added after hydration outside React's tree and
+ * re-added if X re-renders the sidebar.
  */
 function keepSettingsLink(): () => void {
     const ID = "vx-settings-link";
@@ -206,8 +200,6 @@ function NavItemsSetting({ value, set }: CustomSettingApi<string[]>) {
         ))}
     </>;
 }
-
-/* --------------------------------- More menu -------------------------------- */
 
 interface MenuItem { link?: string | { pathname: string }; [key: string]: unknown }
 

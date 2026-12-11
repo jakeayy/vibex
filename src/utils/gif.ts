@@ -1,18 +1,14 @@
-// Converts X's GIFs back to GIF files. X stores every GIF as a short silent
-// H.264 MP4 (`animated_gif` media), so saving one gives an .mp4. This turns
-// that MP4 into an animated .gif, entirely in the page:
+// Converts X's GIFs, stored as silent H.264 MP4s, back to animated .gif files
+// in the page:
 //
-//  1. Frames: decoded with WebCodecs from the MP4's own sample tables (a
-//     minimal demuxer below; X's GIF files are plain progressive MP4s with
-//     one H.264 track). Where WebCodecs can't decode it, the MP4 plays in a
-//     hidden <video> instead, read one seek at a time (slower).
-//  2. Colours: one 255-colour palette for the whole GIF, from frames spread
-//     across it. The sources were GIFs to begin with, so this matches them as
-//     well as per-frame palettes, at a fraction of the cost. A frame the
-//     shared palette matches badly (a cut to new colours) gets its own.
-//  3. Encoding: gifenc. Frames identical to the previous one are merged into
-//     its delay, and pixels unchanged since the previous frame are written as
-//     transparent, which keeps the file much smaller.
+//  1. Frames: decoded with WebCodecs from the MP4's sample tables (minimal
+//     demuxer below). Without WebCodecs, a hidden <video> is read one seek at
+//     a time instead (slower).
+//  2. Colours: one 255-colour palette from frames spread across the GIF. The
+//     sources were GIFs, so it matches as well as per-frame palettes, far
+//     cheaper. A frame it fits badly (a cut to new colours) gets its own.
+//  3. Encoding: gifenc. Identical frames are merged into one delay, and
+//     unchanged pixels are written as transparent to keep the file small.
 /*! gifenc (https://github.com/mattdesl/gifenc), bundled into VibeX.
  * The MIT License (MIT)
  * Copyright (c) 2017 Matt DesLauriers
@@ -63,8 +59,6 @@ interface FrameSource {
     read(onFrame: (image: CanvasImageSource, time: number, index: number) => void, wanted?: Set<number>): Promise<void>;
     close(): void;
 }
-
-/* ------------------------------- MP4 demuxing ------------------------------ */
 
 interface Sample {
     offset: number;
@@ -309,8 +303,6 @@ async function seekingSource(blob: Blob): Promise<FrameSource> {
     };
 }
 
-/* --------------------------------- Encoding -------------------------------- */
-
 /** Mean squared colour error of `index` against `rgba`, from every 7th pixel. */
 function paletteError(rgba: Uint8ClampedArray, index: Uint8Array, palette: Palette) {
     let sum = 0;
@@ -414,10 +406,9 @@ async function encode(source: FrameSource, onProgress?: (fraction: number) => vo
 }
 
 /**
- * Whether pixels read from a canvas are (nearly) the ones drawn. Some
- * anti-fingerprinting (Firefox's resistFingerprinting, as LibreWolf and Tor
- * Browser ship it) returns random data, which would turn the GIF into noise.
- * Others shift a few pixels by a level or two, consistently: that's harmless.
+ * Whether canvas reads return (nearly) what was drawn. resistFingerprinting
+ * (Firefox, LibreWolf, Tor Browser) returns random data, which would turn the
+ * GIF into noise. Small consistent shifts from other tools are harmless.
  */
 function canvasReadsBack() {
     const canvas = document.createElement("canvas");

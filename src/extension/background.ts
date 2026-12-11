@@ -19,7 +19,6 @@ chrome.runtime.onMessage.addListener((message, sender) => {
         .catch(e => console.error("[VibeX] couldn't update rulesets", e));
 });
 
-// Toolbar button: open VibeX's settings on X.
 chrome.action.onClicked.addListener(() => {
     chrome.tabs.create({ url: "https://x.com/settings/vibex" });
 });

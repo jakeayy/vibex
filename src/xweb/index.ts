@@ -1,22 +1,14 @@
-// Hooks into X's new web app ("x-web"). X now serves most pages from a new
-// app built with TanStack Start, Relay and React 19, shipped as native ES
-// modules; only paths it doesn't know (404s, a few leftovers) still load the
-// legacy webpack app that the patches in src/webpack target.
+// Hooks into X's new app (x-web: TanStack Start, Relay, React 19, native ES
+// modules). Only unknown paths still load the legacy webpack app.
 //
-// ES modules can't be patched at the source: there is no chunk array to hook,
-// and x.com's CSP allows neither eval nor blob: scripts. So VibeX attaches to
-// x-web at runtime instead, catching X's own objects as they're created:
+// ES modules can't be patched (no chunk array, and the CSP blocks eval and
+// blob: scripts), so VibeX catches X's objects at runtime, from document-start:
 //
-//  - React and its JSX runtime: X's bundle wraps them as CommonJS modules that
-//    assign their exports one by one (`exports.jsxs = ...`). A setter on
-//    Object.prototype sees the first such assignment and hands over the
-//    exports object.
-//  - The router: TanStack Router publishes itself as `self.__TSR_ROUTER__`
-//    while X boots. Its context holds the Relay environment, feature
-//    switches, i18n and the rest of X's app state.
+//  - React and its JSX runtime: X's bundle assigns their exports one by one,
+//    and a setter on Object.prototype catches the first assignment.
+//  - The router, published as `self.__TSR_ROUTER__`. Its context holds Relay,
+//    feature switches, i18n and the rest of X's app state.
 //  - `__INITIAL_DATA__`: X's bootstrap data (feature switches, viewer).
-//
-// Everything here runs at document-start, before X's first script.
 import { Logger } from "../utils/logger";
 
 const logger = new Logger("XWeb", "#22d3ee");
@@ -64,17 +56,14 @@ export const xweb = {
 };
 
 /**
- * True on pages served by X's new app. Its server-rendered <html> carries
- * `data-app-version` (the legacy app's doesn't), which is there from
- * document-start on, before any of X's scripts have run.
+ * True on pages served by X's new app, whose <html> carries `data-app-version`
+ * from document-start on.
  */
 export function isXWeb() {
     return !!(xweb.initialData || xweb.router)
         || !!document.documentElement?.hasAttribute("data-app-version")
         || !!document.querySelector?.('script[type="module"][src*="/x-web/"], link[rel="modulepreload"][href*="/x-web/"]');
 }
-
-/* --------------------------------- listeners -------------------------------- */
 
 type Callback<T> = (value: T) => void;
 
@@ -110,15 +99,11 @@ export const onInitialData = initialDataSignal.on;
 /** X's router context (Relay environment, feature switches, i18n, ...). */
 export const xContext = (): XWebContext | undefined => xweb.router?.options?.context;
 
-/* ----------------------------------- traps ---------------------------------- */
-
 const traps: (() => void)[] = [];
 
 /**
- * Catches the first object that gets `key` assigned as a plain property
- * (`obj.key = value`) through a setter on Object.prototype. The value lands
- * on the object as a normal property; `check` decides whether it's the one
- * we're after (otherwise the trap stays for the next assignment).
+ * Catches the first `obj.key = value` assignment that passes `check`, through
+ * a setter on Object.prototype. The value still lands as a normal property.
  */
 function trapAssignment(key: string, check: (target: any, value: any) => boolean, capture: (target: any) => void) {
     const proto = Object.prototype as any;
@@ -197,8 +182,6 @@ export function initXWeb() {
     addEventListener("load", () => traps.splice(0).forEach(fn => fn()), { once: true });
 }
 
-/* ------------------------------------ jsx ----------------------------------- */
-
 /**
  * Sees every element X creates, before React does. Return a replacement
  * element (or null to render nothing), or undefined to keep X's.
@@ -243,13 +226,10 @@ function hookJsx(target: any) {
     target.jsxs = wrap(target.jsxs);
 }
 
-/* --------------------------------- hydration -------------------------------- */
-
 /**
- * X renders pages on its server and React then "hydrates" that HTML. While
- * it does, the data React renders must match what the server rendered, or
- * React throws the HTML away and X reports the mismatch as an error. So
- * changes to data the server already rendered wait for this.
+ * While React hydrates X's server-rendered HTML, rendered data must match the
+ * server's, or React discards the HTML and X reports an error. Changes to
+ * server-rendered data wait for hydration.
  */
 let hydrated = false;
 const afterHydrationQueue: (() => void)[] = [];
@@ -284,8 +264,7 @@ export function afterHydration(fn: () => void) {
     polling = true;
     const started = Date.now();
     const tick = () => {
-        // Give up waiting after a minute: by then a boundary that's still
-        // dehydrated is never going to hydrate (it's offscreen or broken).
+        // After a minute, a boundary still dehydrated never will be.
         if (checkHydrated() || Date.now() - started > 60_000) {
             hydrated = true;
             polling = false;
@@ -296,8 +275,6 @@ export function afterHydration(fn: () => void) {
     };
     setTimeout(tick, 50);
 }
-
-/* ---------------------------------- router ---------------------------------- */
 
 /**
  * Where X's router is (or is going): its history updates before the

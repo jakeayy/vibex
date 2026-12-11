@@ -1,8 +1,6 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
-
-VibeX is a client mod for X (Twitter) web, in the spirit of Vencord. One TypeScript source tree (`src/`) is built into a userscript and into Manifest V3 extensions for Chrome and Firefox. `README.md` is the detailed reference: plugin behaviour, the plugin and theme APIs, publishing. Read it before larger changes.
+VibeX is a client mod for X (Twitter) web, in the spirit of Vencord. One TypeScript source tree (`src/`) builds a userscript and Manifest V3 extensions for Chrome and Firefox. `README.md` covers the plugins, the plugin and theme APIs, and publishing. Read it before larger changes.
 
 ## Commands
 
@@ -45,4 +43,6 @@ Most plugins handle both apps: webpack patches for the legacy app, and element h
 ## Conventions
 
 - Commit subjects are short and imperative ("Add …", "Support …"), with no prefixes.
-- The README describes each plugin's behaviour on both apps. Update its tables when you change what a plugin does.
+- The README's plugin table lists what each plugin does. Update it when that changes.
+- Comment only code that would confuse a reader without one (complicated functions, long processes, workarounds for X's behaviour), and say why, not what. Use JSDoc for exported APIs. No section banners.
+- Keep docs and comments short: no filler, no restating the code.

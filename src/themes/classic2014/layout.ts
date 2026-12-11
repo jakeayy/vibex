@@ -2,21 +2,11 @@ import { css } from "../../utils/css";
 import { BLUE } from "./colors";
 import { ATTR } from "./dashboard";
 
-// Twitter's 2014 page layout, built from X's own elements with CSS:
-//
-//  - X's sidebar becomes the 2014 top bar: Home, Notifications, Discover
-//    and Me on the left, the bird in the middle, search, messages, the
-//    account menu and a Tweet button on the right. These are X's own links
-//    and buttons, so unread counts, menus and the composer keep working.
-//  - The page is a 1190px canvas. Below it is the dashboard (290px), the
-//    timeline (590px) and X's sidebar column (290px).
-//
-// The profile card and profile header are VibeX's own elements (see
-// dashboard.ts); everything of X's is only restyled, never moved, so React
-// keeps working with it.
-//
-// The layout needs room for the 1190px canvas; in narrower windows the
-// theme keeps only its colours.
+// Twitter's 2014 layout from X's own elements, with CSS only: X's sidebar
+// becomes the top bar, and the page a 1190px canvas of dashboard (290px),
+// timeline (590px) and X's sidebar column (290px). X's elements are restyled,
+// never moved, so React keeps working with them. The profile card and header
+// are VibeX's own (dashboard.ts).
 
 // The layout applies from 1220px wide (the canvas plus a scrollbar and some
 // margin; written out in the media queries below).
@@ -55,8 +45,6 @@ export const LAYOUT = css`
     --vx-canvas: 1190px;
     --vx-gutter: max(10px, calc((100% - var(--vx-canvas)) / 2));
 }
-
-/* ---------------------------------- top bar ---------------------------------- */
 
 ${BAR} {
     position: fixed !important;
@@ -214,8 +202,6 @@ aside div:has(> div > form[role="search"]) {
 aside .sticky:has(form[role="search"]) { position: static !important; }
 aside div:has(> div > form[role="search"])::before { display: none !important; }
 
-/* ------------------------------- the columns ------------------------------- */
-
 ${CANVAS} {
     max-width: var(--vx-canvas) !important;
     padding-top: 10px;
@@ -285,8 +271,6 @@ ${ASIDE} section {
 ${ASIDE} section h2 { font-size: 18px !important; font-weight: 700 !important; }
 ${ASIDE} nav[aria-label] { padding: 0 !important; }
 
-/* ----------------------------- dashboard card ------------------------------ */
-
 #vx-2014 { display: contents; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--vx14-text); }
 #vx-2014 a { color: inherit; text-decoration: none; }
 .vx-2014-dash {
@@ -338,8 +322,6 @@ ${ASIDE} nav[aria-label] { padding: 0 !important; }
 .vx-stat-value { font-size: 18px; font-weight: 700; color: var(--vx14-link); }
 #vx-2014 .vx-2014-dash .vx-stats { gap: 18px; padding: 12px 12px 10px; }
 .vx-2014-dash .vx-stats a:hover .vx-stat-label { color: var(--vx14-link); }
-
-/* --------------------------------- profiles --------------------------------- */
 
 .vx-2014-canopy {
     position: absolute;

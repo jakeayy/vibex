@@ -71,7 +71,7 @@ export interface PluginDef<S extends Record<string, PluginSetting> = Record<stri
     [extra: string]: unknown;
 }
 
-/** Identity helper that gives plugin authors full type inference for their settings. */
+/** Defines a plugin with type inference for its settings. */
 export function definePlugin<S extends Record<string, PluginSetting>>(def: PluginDef<S> & ThisType<PluginDef<S>>) {
     return def;
 }

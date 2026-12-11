@@ -1,19 +1,8 @@
 import { css } from "../../utils/css";
 import { ATTR } from "./dashboard";
 
-// Tweets as Twitter drew them in late 2014 (the October 2014 stream and
-// permalink styles), on X's own tweet markup:
-//
-//  - in the stream: a 48px square avatar in a 58px gutter, the bold name,
-//    @username and time on one 13-14px line, the text at 14px/18px (16px/22px
-//    on profiles, as on 2014's new profile pages), and a left-aligned row of
-//    small grey actions (Reply, Retweet, Favorite, then bookmark and share)
-//    with bold 12px counts that take the action's colour on hover;
-//  - "… retweeted" and "Pinned" lines in 12px grey, the icon in the gutter;
-//  - the permalink tweet: name at 18px, the text at 26px/32px in Helvetica
-//    Neue Light.
-//
-// X's view counts go: 2014 had none.
+// Tweets styled after Twitter's October 2014 stream and permalink pages, on
+// X's own markup. View counts are hidden: 2014 had none.
 
 // A tweet in a list (timelines, replies, search); quoted tweets inside one aren't.
 const ITEM = `main [role="link"][data-href*="/status/"]:not(article *)`;
@@ -27,8 +16,6 @@ const HEAD = `[data-anchor-to-hovered-child]`;
 const REPLY = "M10 8.5V4L2.5 11.25 10 18.5v-4.6c5.1 0 8.6 1.5 11.5 5.6-1.1-5.6-4.5-10.5-11.5-11z";
 
 export const TWEETS = css`
-/* ----------------------------------- stream ---------------------------------- */
-
 ${ITEM} { padding: 9px 12px 9px !important; }
 ${ITEM}:hover { background-color: var(--vx14-card-2); }
 
@@ -60,8 +47,6 @@ ${ITEM} > article > div:has(> span:first-child > svg) > span:first-child { width
 ${ITEM} > article > div:has(> span:first-child > svg) :is(div, a, span) { font-size: 12px !important; font-weight: 400 !important; }
 ${ITEM} > article > div > span:first-child > svg[data-icon^="icon-repost"] { color: #5c913b; }
 
-/* ---------------------------------- actions ---------------------------------- */
-
 /* Left-aligned, 80px apart, small and light grey until hovered. */
 ${ANY} [role="group"]:has(> [data-engagement-action]) {
     justify-content: flex-start !important;
@@ -83,8 +68,6 @@ ${ANY} [role="group"] .tabular-nums { font-size: 12px !important; font-weight: 7
 ${ANY} [role="group"] .x-engagement-button.text-secondary:not(:hover) .tabular-nums { color: var(--vx14-muted); }
 
 symbol#icon-reply > path { d: path("${REPLY}"); }
-
-/* --------------------------------- permalink --------------------------------- */
 
 ${FOCAL} ${HEAD} [dir="auto"].font-semibold { font-size: 18px !important; }
 ${FOCAL} ${HEAD} span[dir="ltr"] { font-size: 14px !important; }

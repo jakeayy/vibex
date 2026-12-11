@@ -1,11 +1,9 @@
-// X's interface text in x-web. Every string goes through i18next and its ICU
-// message formatter (`i18n.services.i18nFormat.parse(message, values, lng, ...)`),
-// so rewriting messages there changes the text wherever X shows it.
+// Rewrites X's interface text in x-web at its ICU message formatter
+// (`i18n.services.i18nFormat.parse`), which every string goes through.
 //
-// The catch is hydration: the server already rendered the page's text, and
-// React must hydrate it unchanged. So rewrites start once hydration is done.
-// Text rendered before then is rewritten in the DOM at that point; X's
-// components don't re-render on their own (their translations are memoized).
+// Rewrites start after hydration, because React must hydrate the server's
+// text unchanged. Text rendered before then is rewritten in the DOM, since
+// X's memoized translations don't re-render on their own.
 import { Logger } from "../utils/logger";
 import { afterHydration, onRouter, xContext } from ".";
 
@@ -122,8 +120,6 @@ function rewriteDom() {
     shownBefore.clear();
     logger.debug(`Rewrote ${count} strings rendered during hydration`);
 }
-
-/* --------------------------------- ICU syntax -------------------------------- */
 
 /**
  * Applies `fn` to the literal text of an ICU message, leaving its syntax

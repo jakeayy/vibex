@@ -1,10 +1,7 @@
-// VibeX's settings in X's new app (x-web). X's settings there are a modal
-// whose pages are registered inside closures, so VibeX can't add pages to
-// it; instead it adds its own route (/settings/vibex/...) that renders in
-// X's main column, and a "VibeX" entry to the modal's list of categories.
-//
-// The building blocks below copy X's own markup and Tailwind classes, so
-// they look and theme exactly like X's settings rows.
+// VibeX's settings in X's new app. X's settings modal registers its pages in
+// closures, so VibeX can't add to it. Instead it adds its own route
+// (/settings/vibex/...) in X's main column and a "VibeX" entry in the modal.
+// The components below copy X's markup and Tailwind classes to match its rows.
 import type { ReactNode } from "@vibex/react";
 import { addElementHook, createXElement, xweb } from "../../xweb";
 import { addRoute, usePathname } from "../../xweb/routes";
@@ -138,8 +135,6 @@ export function Description({ children }: { children: ReactNode }) {
     return <div className="px-4 py-3"><div className="max-w-full text-subtext2 font-normal text-secondary">{children}</div></div>;
 }
 
-/* ---------------------------------- routing --------------------------------- */
-
 export const BASE = "/settings/vibex";
 
 export interface XWebPages {
@@ -167,8 +162,6 @@ export function addSettingsRoutes(pages: XWebPages) {
         head: () => ({ meta: [{ title: "VibeX / X" }] }),
     });
 }
-
-/* ------------------------------ settings modal ------------------------------ */
 
 function VibeXIcon({ className }: { className?: string }) {
     return <Svg path={icons.plugin} className={className} />;

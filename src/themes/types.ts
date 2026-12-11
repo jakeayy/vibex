@@ -1,7 +1,6 @@
 /**
- * A VibeX theme. Themes restyle X's new app (x-web) only: it's built on a
- * small set of CSS variables (`--x-bg-primary`, `--x-fg-primary`,
- * `--x-btn-brand`, …) that a theme overrides, plus whatever rules it adds.
+ * A VibeX theme. Applies to X's new app only, by overriding its CSS variables
+ * (`--x-bg-primary`, `--x-fg-primary`, `--x-btn-brand`, …) and adding rules.
  */
 export interface ThemeDef {
     /** Stable id, stored in settings. */
@@ -10,10 +9,8 @@ export interface ThemeDef {
     description: string;
     authors: string[];
     /**
-     * Puts X in its light or dark mode underneath the theme, whatever the
-     * user picked in X's display settings. X's `dark:` utilities (hover
-     * washes, borders) key on `data-theme="dark"`, so a light theme needs
-     * this to look right for users who run X in dark mode.
+     * Forces X's light or dark mode under the theme. X's `dark:` utilities key
+     * on `data-theme="dark"`, so a light theme needs this for users in dark mode.
      */
     colorScheme?: "light" | "dark";
     /** A few of the theme's colours, shown in the theme picker. */
@@ -24,7 +21,7 @@ export interface ThemeDef {
     start?(): (() => void) | void;
 }
 
-/** Identity helper, for type checking. */
+/** Defines a theme with type checking. */
 export function defineTheme(def: ThemeDef) {
     return def;
 }
